@@ -1,0 +1,14 @@
+{
+  "place": "right",
+  "size": 320,
+  "palette": [
+    {
+      "title": "Megamind: projetos",
+      "command": "mod.open",
+      "args": {
+        "name": "mm-projects"
+      },
+      "words": "megamind projects projetos"
+    }
+  ]
+}

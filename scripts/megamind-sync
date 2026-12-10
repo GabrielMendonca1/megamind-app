@@ -1,0 +1,11 @@
+#!/bin/bash
+# Copies the Megamind mods (megamind/mods/*) into defaults/mods so the build ships them.
+# Run before a release build; CI runs it too.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+for dir in megamind/mods/*/; do
+  name=$(basename "$dir")
+  rm -rf "defaults/mods/$name"
+  cp -R "$dir" "defaults/mods/$name"
+done
+echo "synced: $(ls megamind/mods | tr '\n' ' ')"

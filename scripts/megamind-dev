@@ -1,0 +1,13 @@
+#!/bin/bash
+# Links each Megamind mod into the running app's home, so saving in this repo reloads the window.
+# The app replaces a link with its shipped copy when it updates; run this again after that.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+home="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
+for dir in megamind/mods/*/; do
+  name=$(basename "$dir")
+  target="$home/mods/$name"
+  if [ -e "$target" ] && [ ! -L "$target" ]; then mv "$target" "$target.bak-$(date +%s)"; fi
+  ln -sfn "$PWD/megamind/mods/$name" "$target"
+  echo "linked $target"
+done
