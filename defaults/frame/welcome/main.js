@@ -2,11 +2,12 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar } from "gpui-base";
+import { megamindInit, megamindPage, megamindSignedIn } from "./megamind.js";
 import { spaces, run, theme, props, closeOverlay, setShared, shared, hc, appHome, readTextFile, writeTextFile, settings, layout, keys, window } from "herdr";
 
 const I = (name) => `frame/welcome/${name}.svg`;
 const W = (name) => `mods/workspace-chrome/${name}.svg`;
-const PAGES = 4;
+const PAGES = 5;
 const ASK = "Read ~/.config/herdr-app/AGENTS.md, then tell me what you can change in Herdr.";
 const MIGRATE = "Read `herdr-app --skill`, then migrate my keybinds and settings from ~/.config/herdr/config.toml";
 const APPEARANCES = [
@@ -88,6 +89,7 @@ export default class Welcome extends View {
     this.machines = [];
     this.copied = null;
     this.appearance = null;
+    megamindInit(this, cx);
     this.handle = cx.focus_handle();
     this.handle.focus();
     // It opens while the window is still starting, which takes the keyboard
@@ -102,7 +104,7 @@ export default class Welcome extends View {
     });
     // Machines added meanwhile (the Add a machine dialog) appear.
     cx.timer.every(3000, (cx) => {
-      if (this.page !== 2) return;
+      if (this.page !== 3) return;
       cx.spawn(async (cx) => {
         await this.loadMachines();
         cx.notify();
@@ -546,7 +548,7 @@ export default class Welcome extends View {
           .border_b(1)
           .border_color(t.border)
           .child(image("frame/welcome/herdr.png").w(24).h(24).rounded(6).flex_none())
-          .child(div().text_size(14).font_semibold().text_color(t.foreground).child("Welcome to Herdr"))
+          .child(div().text_size(14).font_semibold().text_color(t.foreground).child("Bem-vindo ao Megamind"))
           .child(div().px(6).py(0.5).rounded(5).border_1().border_color(t.input).text_color(t.muted).text_size(10.5).font_semibold().child("BETA"))
           .child(div().flex_1())
           .child(div().text_size(11.5).text_color(t.dim).child("Drag to move"))
@@ -581,7 +583,7 @@ export default class Welcome extends View {
               .overflow_y_scroll()
               // Padding inside, not on the scroll area: there it counts as
               // content and a page that fits still shows a bar.
-              .child(div().px(22).pt(22).pb(20).child([this.pageOne, this.pageTwo, this.pageThree, this.pageFour][this.page - 1].call(this, t))),
+              .child(div().px(22).pt(22).pb(20).child([megamindPage, this.pageOne, this.pageTwo, this.pageThree, this.pageFour].map((f) => (f === megamindPage ? (t) => megamindPage(this, t) : f))[this.page - 1].call(this, t))),
           )
           .child(Scrollbar.vertical("w-body").mode("always").absolute().inset_0()),
       )
@@ -600,7 +602,7 @@ export default class Welcome extends View {
           .when(this.page > 1, (el) => el.child(this.button(t, "w-back", "Back", false, (_e, cx) => go(this.page - 1, cx))))
           .child(
             this.page < PAGES
-              ? this.button(t, "w-next", this.page === 2 && !this.machines.length ? "Not now" : "Next", true, (_e, cx) => go(this.page + 1, cx), "arrow-right")
+              ? this.button(t, "w-next", (this.page === 1 && !megamindSignedIn(this)) || (this.page === 3 && !this.machines.length) ? "Not now" : "Next", true, (_e, cx) => go(this.page + 1, cx), "arrow-right")
               : this.button(t, "w-start", spaces().length ? "Done" : "Open a space", true, () => this.start(), "arrow-right"),
           ),
       );

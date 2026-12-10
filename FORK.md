@@ -28,3 +28,5 @@ O objetivo é seguir o upstream de perto e customizar o mínimo.
 | `distribution/install.ps1`, `distribution/uninstall.ps1`, `scripts/install-windows.ps1` | marca: atalho `Megamind.lnk`, `DisplayName` `Megamind` em Aplicativos instalados e mensagens. O binário continua `herdr-app.exe`; a chave do registro (`Uninstall\Herdr`) e o `Publisher` não mudaram |
 | `scripts/test_distribution.py`, `scripts/test-uninstall-windows.ps1`, `scripts/fixtures/codesign/*` | testes e fixtures acompanham os nomes acima |
 | `README.md` | caminho do app no macOS |
+| `defaults/frame/welcome/megamind.js`, `main.js` | primeira página do welcome: entrar no Megamind (mm local) ou "Not now"; título "Bem-vindo ao Megamind" |
+| `defaults/frame/welcome/herdr.png` | logo do Megamind no welcome e no topo da barra lateral (nome mantido: outros mods o referenciam) |
