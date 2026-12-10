@@ -4,7 +4,7 @@ use std::io;
 use std::path::Path;
 
 fn herdr_bundle(exe: &Path) -> bool {
-    exe.is_absolute() && exe.ends_with("Herdr.app/Contents/MacOS/Herdr")
+    exe.is_absolute() && exe.ends_with("Megamind.app/Contents/MacOS/Megamind")
 }
 
 fn installed_bundle(exe: &Path) -> bool {
@@ -48,7 +48,7 @@ mod tests {
         let home = std::env::temp_dir().join(format!("herdr-cli-link-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);
         std::fs::create_dir_all(&home).unwrap();
-        let exe = home.join("Applications/Herdr.app/Contents/MacOS/Herdr");
+        let exe = home.join("Applications/Megamind.app/Contents/MacOS/Megamind");
         let link = home.join(".local/bin/herdr-app");
         ensure(&home, &exe).unwrap();
         assert_eq!(std::fs::read_link(&link).unwrap(), exe);
@@ -57,17 +57,17 @@ mod tests {
         assert_eq!(std::fs::read_link(&link).unwrap(), exe);
 
         for old in [
-            home.join("old/Herdr.app/Contents/MacOS/Herdr"),
-            "../../Applications/Herdr.app/Contents/MacOS/Herdr".into(),
-            "/Volumes/Herdr/Herdr.app/Contents/MacOS/Herdr".into(),
-            "/private/var/folders/AppTranslocation/old/d/Herdr.app/Contents/MacOS/Herdr".into(),
+            home.join("old/Megamind.app/Contents/MacOS/Megamind"),
+            "../../Applications/Megamind.app/Contents/MacOS/Megamind".into(),
+            "/Volumes/Megamind/Megamind.app/Contents/MacOS/Megamind".into(),
+            "/private/var/folders/AppTranslocation/old/d/Megamind.app/Contents/MacOS/Megamind".into(),
         ] {
             std::fs::remove_file(&link).unwrap();
             symlink(old, &link).unwrap();
             ensure(&home, &exe).unwrap();
             assert_eq!(std::fs::read_link(&link).unwrap(), exe);
         }
-        let old = home.join("previous/Herdr.app/Contents/MacOS/Herdr");
+        let old = home.join("previous/Megamind.app/Contents/MacOS/Megamind");
         std::fs::create_dir_all(old.parent().unwrap()).unwrap();
         std::fs::write(&old, "previous executable").unwrap();
         std::fs::remove_file(&link).unwrap();
@@ -88,11 +88,11 @@ mod tests {
         std::fs::remove_file(&link).unwrap();
 
         for skipped in [
-            "/Volumes/Herdr/Herdr.app/Contents/MacOS/Herdr",
-            "/private/var/folders/AppTranslocation/random/d/Herdr.app/Contents/MacOS/Herdr",
-            "/work/target/debug/Herdr.app/Contents/MacOS/Herdr",
+            "/Volumes/Megamind/Megamind.app/Contents/MacOS/Megamind",
+            "/private/var/folders/AppTranslocation/random/d/Megamind.app/Contents/MacOS/Megamind",
+            "/work/target/debug/Megamind.app/Contents/MacOS/Megamind",
             "/work/target/debug/herdr-app",
-            "/Applications/Other.app/Contents/MacOS/Herdr",
+            "/Applications/Other.app/Contents/MacOS/Megamind",
         ] {
             ensure(&home, Path::new(skipped)).unwrap();
             assert!(link.symlink_metadata().is_err(), "{skipped}");

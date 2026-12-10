@@ -12,7 +12,7 @@ $envKey = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey("$registry\Enviro
 try {
     $destination = Join-Path $tmp 'Programs\herdr-app'
     foreach ($kind in 'ExpandString', 'String') {
-        $menu = if ($kind -eq 'ExpandString') { Join-Path $tmp 'Herdr.lnk' }
+        $menu = if ($kind -eq 'ExpandString') { Join-Path $tmp 'Megamind.lnk' }
         $kept = '%USERPROFILE%\bin;;C:\other;'
         $envKey.SetValue('Path', "$kept;$destination\;C:\other\herdr-app;$destination", $kind)
         foreach ($suffix in '', '.old', '.old-backup', '.new', '.install-stage', '-other') {
@@ -23,7 +23,7 @@ try {
         New-Item -ItemType File -Path "$destination.download" -Force | Out-Null
         Register-HerdrUninstall $destination '1.2.3' "$registry\Uninstall"
         $entry = Get-ItemProperty "HKCU:\$registry\Uninstall"
-        Assert ($entry.DisplayName -eq 'Herdr') 'Display name missing'
+        Assert ($entry.DisplayName -eq 'Megamind') 'Display name missing'
         Assert ($entry.DisplayVersion -eq '1.2.3') 'Display version missing'
         Assert ($entry.InstallLocation -eq $destination) 'Install location missing'
         Assert ($entry.DisplayIcon.Contains("$destination\herdr-app.exe")) 'Display icon missing'

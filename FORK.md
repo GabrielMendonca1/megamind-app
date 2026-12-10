@@ -19,3 +19,12 @@ O objetivo é seguir o upstream de perto e customizar o mínimo.
 | Arquivo | Por quê |
 |---|---|
 | `FORK.md`, `.github/workflows/upstream-sync.yml` | este fork |
+| `src/update.rs` | marca: o pacote macOS se chama `Megamind.app` (`PACKED`, `exe_in` → `Contents/MacOS/Megamind`, teste de assinatura e comentários) |
+| `src/core_bin/cli_link.rs` | marca: o link `~/.local/bin/herdr-app` reconhece `Megamind.app/Contents/MacOS/Megamind` (código e testes) |
+| `assets/icons/Megamind.icns` (antes `Herdr.icns`), `herdr-app.ico`, `herdr-ui-icon-clean.png`, `herdr-ui-icon-clean.svg` | marca: ícone do Megamind (`megamind-desktop/resources/build/icon.*`; o SVG reproduz o mesmo tile). Nomes `herdr-*` mantidos porque `build.rs`, `src/setup.rs` e os scripts os referenciam |
+| `scripts/package`, `scripts/install-macos` | marca: bundle `Megamind.app`, executável `Megamind`, `CFBundleName`/`CFBundleDisplayName` `Megamind`, `CFBundleIdentifier` `br.com.ogtecnologia.megamind`, ícone `Megamind.icns`, textos de permissão |
+| `scripts/mac-dmg`, `scripts/mac-notary-test`, `.github/workflows/release.yml` | marca: caminhos `Megamind.app` / `Megamind.dmg` e nome do volume; o destino de upload (feed) não mudou |
+| `distribution/install.sh` | marca: instala e procura `Megamind.app`; nome exibido no `.desktop` do Linux e nas mensagens |
+| `distribution/install.ps1`, `distribution/uninstall.ps1`, `scripts/install-windows.ps1` | marca: atalho `Megamind.lnk`, `DisplayName` `Megamind` em Aplicativos instalados e mensagens. O binário continua `herdr-app.exe`; a chave do registro (`Uninstall\Herdr`) e o `Publisher` não mudaram |
+| `scripts/test_distribution.py`, `scripts/test-uninstall-windows.ps1`, `scripts/fixtures/codesign/*` | testes e fixtures acompanham os nomes acima |
+| `README.md` | caminho do app no macOS |

@@ -3,3 +3,5 @@ Captured on macOS with `/usr/bin/codesign -dvv Herdr.app` from the published 0.1
 - `developer-id.txt`: original release, exit 0.
 - `adhoc.txt`: after `codesign --force --sign - Herdr.app`, exit 0.
 - `unsigned.txt`: after `codesign --remove-signature Herdr.app`, exit 1.
+
+This fork renamed the bundle path and identifier in the captures to Megamind (`Megamind.app`, `br.com.ogtecnologia.megamind`); the signature lines are unchanged from upstream.

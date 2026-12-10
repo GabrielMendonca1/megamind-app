@@ -7,7 +7,7 @@ function Register-HerdrUninstall($Destination, $Version, $RegistryPath = $herdrU
     $uninstall = '"' + $shell + '" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + (Join-Path $Destination 'uninstall.ps1') + '"'
     $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($RegistryPath)
     try {
-        $key.SetValue('DisplayName', 'Herdr')
+        $key.SetValue('DisplayName', 'Megamind')
         $key.SetValue('DisplayVersion', $Version)
         $key.SetValue('Publisher', 'Herdr, Inc.')
         $key.SetValue('InstallLocation', $Destination)
@@ -59,7 +59,7 @@ function Remove-HerdrApp($Destination, $Menu, $RegistryPath, $EnvironmentPath) {
         if (-not $process.HasExited) {
             try { $process.Kill() }
             catch { if (-not $process.HasExited) { throw } }
-            if (-not $process.WaitForExit(5000)) { throw "Herdr did not quit (PID $($process.Id))." }
+            if (-not $process.WaitForExit(5000)) { throw "Megamind did not quit (PID $($process.Id))." }
         }
     }
 
@@ -99,15 +99,15 @@ if ($RegisterVersion) {
 Set-Location -LiteralPath ([IO.Path]::GetTempPath())
 [IO.Directory]::SetCurrentDirectory((Get-Location).ProviderPath)
 $programs = [Environment]::GetFolderPath('Programs')
-$menu = if ($programs) { Join-Path $programs 'Herdr.lnk' }
+$menu = if ($programs) { Join-Path $programs 'Megamind.lnk' }
 try {
     Remove-HerdrApp $dir $menu $herdrUninstallKey 'Environment'
     if (-not $Quiet) {
-        Write-Host 'Herdr was uninstalled. herdr-core is still installed so your terminals can keep running. To remove it too, close your terminals and delete %LOCALAPPDATA%\Programs\herdr-core.'
+        Write-Host 'Megamind was uninstalled. herdr-core is still installed so your terminals can keep running. To remove it too, close your terminals and delete %LOCALAPPDATA%\Programs\herdr-core.'
     }
 } catch {
     if (-not $Quiet) {
-        Write-Host "Could not uninstall Herdr: $_"
+        Write-Host "Could not uninstall Megamind: $_"
         if ([Environment]::UserInteractive) {
             try { Read-Host 'Press Enter to close' | Out-Null } catch {}
         }

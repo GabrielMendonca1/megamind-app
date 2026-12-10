@@ -1,9 +1,9 @@
-# Installs the Herdr app on Windows, and herdr-core if there's none yet:
+# Installs the Megamind app on Windows, and herdr-core if there's none yet:
 #
 #   powershell -c "irm https://releases.herdr.dev/app/install.ps1 | iex"
 #
 # The app into %LOCALAPPDATA%\Programs\herdr-app (added to your PATH for
-# `herdr-app`), Herdr in the Start menu. The core, with its own installer,
+# `herdr-app`), Megamind in the Start menu. The core, with its own installer,
 # only if none is there yet; the app keeps it current after that. Running it
 # again updates the app (an open one keeps running until it quits). No admin
 # needed. HERDR_RELEASES_URL points elsewhere (tests).
@@ -44,7 +44,7 @@ try {
     $plain = $t.url.StartsWith("$releases/", [StringComparison]::Ordinal) -and $t.url.IndexOfAny([char[]]"?#") -lt 0
     $download = if ($plain) { "$($t.url)?src=$src" } else { $t.url }
 
-    Write-Host "Installing Herdr $($m.version) for $target..."
+    Write-Host "Installing Megamind $($m.version) for $target..."
     curl.exe -fsSL $download -o "$tmp\app.tar.gz"
     if ($LASTEXITCODE) { Fail "download failed: $($t.url)" }
     # .NET, not Get-FileHash: that one fails when PowerShell 7 starts 5.1.
@@ -63,7 +63,7 @@ try {
     Remove-Item -Recurse -Force "$dir.old" -ErrorAction SilentlyContinue
 
     $exe = Join-Path $dir "herdr-app.exe"
-    $menu = Join-Path ([Environment]::GetFolderPath("Programs")) "Herdr.lnk"
+    $menu = Join-Path ([Environment]::GetFolderPath("Programs")) "Megamind.lnk"
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut($menu)
     $link.TargetPath = $exe
     $link.WorkingDirectory = $env:USERPROFILE
@@ -76,7 +76,7 @@ try {
         $powershell = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
         & $powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $uninstaller -RegisterVersion $m.version
         if ($LASTEXITCODE) {
-            Write-Warning "Herdr was installed, but its Installed Apps entry could not be registered (exit $LASTEXITCODE)."
+            Write-Warning "Megamind was installed, but its Installed Apps entry could not be registered (exit $LASTEXITCODE)."
         }
     }
 
@@ -102,11 +102,11 @@ try {
             $env:HERDR_RELEASES_URL = $releases
             Invoke-RestMethod "$releases/core/install.ps1" | Invoke-Expression
         } catch {
-            Write-Host "herdr-core didn't install; Herdr will offer it when it opens."
+            Write-Host "herdr-core didn't install; Megamind will offer it when it opens."
         }
     }
 
-    Write-Host "Herdr is installed. Open it from the Start menu, or run: herdr-app"
+    Write-Host "Megamind is installed. Open it from the Start menu, or run: herdr-app"
 } finally {
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 }

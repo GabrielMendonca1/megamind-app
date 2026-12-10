@@ -1,5 +1,5 @@
-Executable=/private/tmp/herdr-codesign2/Herdr.app/Contents/MacOS/Herdr
-Identifier=dev.herdr.app
+Executable=/private/tmp/herdr-codesign2/Megamind.app/Contents/MacOS/Megamind
+Identifier=br.com.ogtecnologia.megamind
 Format=app bundle with Mach-O thin (arm64)
 CodeDirectory v=20500 size=498361 flags=0x10000(runtime) hashes=15563+7 location=embedded
 Signature size=9042
