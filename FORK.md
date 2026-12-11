@@ -18,7 +18,7 @@ O objetivo é seguir o upstream de perto e customizar o mínimo.
 
 | Arquivo | Por quê |
 |---|---|
-| `FORK.md`, `.github/workflows/upstream-sync.yml` | este fork |
+| `FORK.md`, `PRODUCT.md`, `.github/workflows/upstream-sync.yml` | este fork (`PRODUCT.md`: o que é o Megamind, para quem; lido pelo skill de design impeccable) |
 | `src/update.rs` | marca: o pacote macOS se chama `Megamind.app` (`PACKED`, `exe_in` → `Contents/MacOS/Megamind`, teste de assinatura e comentários) ; feed padrão `https://megamind.ogtecnologia.com.br/app-releases` |
 | `src/core_bin/cli_link.rs` | marca: o link `~/.local/bin/herdr-app` reconhece `Megamind.app/Contents/MacOS/Megamind` (código e testes) |
 | `assets/icons/Megamind.icns` (antes `Herdr.icns`), `herdr-app.ico`, `herdr-ui-icon-clean.png`, `herdr-ui-icon-clean.svg` | marca: ícone do Megamind (`megamind-desktop/resources/build/icon.*`; o SVG reproduz o mesmo tile). Nomes `herdr-*` mantidos porque `build.rs`, `src/setup.rs` e os scripts os referenciam |
