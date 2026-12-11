@@ -232,12 +232,12 @@ export default class MegamindChat extends View {
       if (d.unsupported) { body.child(div().px(16).py(4).text_size(12.5).text_color(t.dim).child("Ainda não disponível neste hub.")); continue; }
       if (d.error) body.child(div().px(16).py(4).text_size(12).text_color(t.blocked).child(d.error));
       if (group && match("geral")) body.child(this.row(t, "g-" + d.slug, { icon: this.hash(t), name: "geral", time: when(group.last_message_at), unread: h.unread(group),
-        last: this.preview(group), click: (cx) => this.open(cx, { slug: d.slug, channel: group.channel, kind: "group", title: "geral", to: null }) }));
+        last: this.preview(group), click: (cx) => this.open(cx, { slug: d.slug, channel: group.channel, kind: "group", title: "geral", to: d.legacy ? "#" + group.channel : null, with: "#" + group.channel }) }));
       for (const [p, c] of dms) {
         const name = p.name || p.handle || "Pessoa", agents = h.agentsOf(d, p.id);
-        body.child(this.row(t, "p-" + d.slug + p.id, { icon: this.face(t, name, 24, agents.length > 0), name, time: when(c?.last_message_at), unread: h.unread(c),
+        body.child(this.row(t, "p-" + d.slug + p.id, { icon: this.face(t, name, 24, p.online ?? agents.length > 0), name, time: when(c?.last_message_at), unread: h.unread(c),
           last: this.preview(c) || (agents.length ? agents.length + (agents.length === 1 ? " agente" : " agentes") : p.handle ? "@" + p.handle : ""),
-          click: (cx) => p.handle && this.open(cx, { slug: d.slug, channel: c?.channel ?? "@" + p.handle, kind: "dm", title: name, to: "@" + p.handle, user: p.id }) }));
+          click: (cx) => p.handle && this.open(cx, { slug: d.slug, channel: c?.channel ?? "@" + p.handle, kind: "dm", title: name, to: "@" + p.handle, with: "@" + p.handle, user: p.id }) }));
       }
     }
     if (!h.companies.length) body.child(div().px(16).py(10).text_size(12.5).text_color(t.dim).child(h.hint || "Nenhuma empresa no Megamind."));
@@ -260,7 +260,7 @@ export default class MegamindChat extends View {
     const sub = (d?.name ?? "") + (o.kind === "dm" && agents.length ? " · " + agents.length + (agents.length === 1 ? " agente" : " agentes") : "")
       + (space ? " · " + space.branch : "");
     if (h.fresh) { h.fresh = false; this.scroll.scroll_to_item(Math.max(0, h.messages.length - 1)); }
-    const note = o.kind === "group" ? "O geral ainda não aceita mensagens pelo app." : o.kind === "space" && !o.joined ? "Entre no space para ler e escrever." : null;
+    const note = o.kind === "group" && !o.to ? "O geral ainda não aceita mensagens pelo app." : o.kind === "space" && !o.joined ? "Entre no space para ler e escrever." : null;
 
     return v_flex().size_full()
       .child(this.header(t, o.title, sub, (_e, cx) => { h.open = null; h.reply = null; cx.notify(); }))

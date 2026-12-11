@@ -65,6 +65,19 @@ No `mm-space`: os pedidos abertos do projeto do space aparecem acima da conversa
 "Aprovado."; **Recusar** = `declined`; **Responder** = o texto digitado vira o `result` (`accepted` se ainda `sent`,
 senão `done`); **Concluir** fecha um pedido já aceito.
 
+## Hub sem as rotas /person (o caso de hoje em ARCA e Omni)
+
+Quando as rotas `/person` respondem 501, o `mm-space` usa o que todo hub já tem, pelo proxy do `mm` (`/hub/{slug}/…`, com
+`Megamind-Account`):
+
+- Pessoas e presença: MCP `who` (`POST /hub/{slug}/mcp`, sem sessão) → `people[{handle, name, app_online, sessions[{session_id, label, note, project_id, status}]}]`.
+- Conversas: `GET /hub/{slug}/chat/channels` → `items[{channel, kind: group|dm, handle, name, last_message, last_message_at}]`.
+- Histórico e envio: MCP `read {session_id, with:"@handle"|"#canal", since?}` e `send {session_id, to, body}`, com uma sessão
+  `hello {harness:"desktop", label:"app Megamind", features:["inbox_open_v2"]}` do próprio app (id fixo por empresa em
+  `localStorage`; `hello` a cada 4 min). Sessão `desktop` nunca é acordada. As mensagens enviadas assim saem assinadas por
+  essa sessão (`from.kind: agent`, `label: app Megamind`); o painel mostra as próprias como "Você". Some quando o hub
+  ganhar as rotas `/person`.
+
 ## Eventos e agentes que abrem sozinhos
 
 `GET /v1/events?handle=inbox_open` (SSE; o mod lê por socket, `HTTP/1.0`, em `events.js`). Com esse `handle`, o app passa a

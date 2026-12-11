@@ -2,8 +2,28 @@
 // asks agents sent to this person. Contract: megamind/wiki/contrato-hub.md.
 import { checking, window as appWindow } from "herdr";
 import { session, unavailable } from "./api.js";
+import { randomUUID } from "crypto";
 
 const esc = encodeURIComponent;
+const HELLO_EVERY = 4 * 60000;
+
+// Hubs without the /person routes (feat/mm-chat-api not deployed yet): the same data through the
+// routes every hub has. People and presence from MCP "who", conversations from /chat/channels,
+// history and sending through MCP read/send with a "desktop" session of this app (presence only,
+// never woken; it advertises inbox_open_v2 like mm's own desktop session). Messages sent this way
+// are signed by that session.
+async function mcp(api, name, args) {
+  const r = await api.hub("/mcp", "POST", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } });
+  const res = r.result ?? {}, text = res.content?.[0]?.text ?? "{}";
+  if (r.error || res.isError) throw Error(JSON.parse(text)?.error?.message || r.error?.message || "O hub recusou " + name + ".");
+  return JSON.parse(text);
+}
+
+function legacySession(slug) {
+  let id = localStorage.getItem("sid:" + slug);
+  if (!id) { id = randomUUID(); localStorage.setItem("sid:" + slug, id); }
+  return id;
+}
 const seenKey = "seen"; // channel -> last_message_at already shown (localStorage, per mod)
 
 export class Hub {
@@ -38,15 +58,31 @@ export class Hub {
         rooms ? soft(api.call("/spaces")) : null, soft(api.hub("/me/requests?box=inbox&status=open&limit=50")),
       ]);
       d.people = people?.items ?? []; d.convs = convs?.items ?? []; d.spaces = sp?.items ?? []; d.asks = asks?.items ?? [];
+      if (d.unsupported) await this.legacy(api, c, d).catch((e) => { d.error = e.message; });
       return d;
     }));
     this.s = s; this.companies = companies;
-    if (!this.seen) {
+    if (!this.seen || !Object.keys(this.seen).length) {
       this.seen = {};
       for (const d of companies) for (const c of d.convs) if (c.last_message_at) this.seen[c.channel] = c.last_message_at;
       this.saveSeen();
     }
     if (this.open) await this.loadMessages();
+  }
+
+  async legacy(api, c, d) {
+    d.legacy = true; d.unsupported = false;
+    d.sid = legacySession(c.slug);
+    const now = Date.now(), last = this.helloAt?.[c.slug];
+    if (!last || now - last.at > HELLO_EVERY) {
+      const r = await mcp(api, "hello", { session_id: d.sid, harness: "desktop", label: "app Megamind", features: ["inbox_open_v2"] });
+      this.helloAt = { ...this.helloAt, [c.slug]: { at: now, handle: r.you?.handle ?? "" } };
+    }
+    d.handle = this.helloAt[c.slug].handle;
+    const [who, channels] = await Promise.all([mcp(api, "who", {}), api.hub("/chat/channels")]);
+    d.people = (who.people ?? []).filter((p) => p.handle && p.handle !== d.handle).map((p) => ({ id: p.handle, handle: p.handle, name: p.name || p.handle,
+      online: p.app_online, agents: (p.sessions ?? []).map((a) => ({ session_id: a.session_id, label: a.label, note: a.note, project: a.project_id, state: a.status, last_seen: a.last_seen })) }));
+    d.convs = channels.items ?? [];
   }
 
   saveSeen() { localStorage.setItem(seenKey, JSON.stringify(this.seen)); }
@@ -56,6 +92,7 @@ export class Hub {
 
   // Live agents of a person, from every space of the company (the hub reports them per member).
   agentsOf(d, user) {
+    if (d?.legacy) return d.people.find((p) => p.id === user)?.agents.filter((a) => a.state !== "closed") ?? [];
     const out = new Map();
     for (const sp of d?.spaces ?? []) for (const m of sp.members) if (m.id === user) for (const a of m.agents) out.set(a.session_id, a);
     return [...out.values()];
@@ -77,11 +114,26 @@ export class Hub {
     const o = this.open;
     if (!o || !this.s || (o.kind === "space" && !o.joined)) return;
     const prior = this.messages, since = prior.length ? "?since=" + esc(prior[prior.length - 1].id) : "";
-    const r = await this.s.company(o.slug).call("/conversations/" + esc(o.channel) + "/messages" + since);
+    const d = this.company(o.slug), api = this.s.company(o.slug);
+    const r = d?.legacy ? await this.legacyRead(api, d, o, prior) : await api.call("/conversations/" + esc(o.channel) + "/messages" + since);
     if (this.open !== o) return;
     this.messages = prior.concat(r.items).slice(-300);
     if (r.items.length) this.fresh = true;
     this.markSeen();
+  }
+
+  async legacyRead(api, d, o, prior) {
+    const args = { session_id: d.sid, with: o.with };
+    if (prior.length) args.since = prior[prior.length - 1].id;
+    const r = await mcp(api, "read", args);
+    const names = new Map(d.people.map((p) => [p.handle, p.name]));
+    const items = (r.items ?? []).filter((m) => m.kind === "message" || m.body).map((m) => {
+      const mine = m.from?.session_id === d.sid;
+      return { id: m.id, body: m.body_placeholder ? "📎 arquivo" : m.body, created_at: m.created_at, author_id: m.from_owner_id,
+        author_kind: mine || m.from?.kind === "human" ? "human" : "agent",
+        author_name: mine ? "Você" : (names.get(m.from?.handle) || m.from?.handle || "") + (m.from?.kind === "agent" && m.from.label ? " · " + m.from.label : "") };
+    });
+    return { items: items.filter((m) => !prior.some((x) => x.id === m.id)) };
   }
 
   action(cx, fn) {
@@ -100,6 +152,7 @@ export class Hub {
     this.action(cx, async (s) => {
       if (reply) await s.company(reply.slug).hub("/me/requests/" + esc(reply.ask.id) + "/reply", "POST",
         { status: reply.ask.status === "sent" ? "accepted" : "done", result: body });
+      else if (this.company(o.slug)?.legacy) await mcp(s.company(o.slug), "send", { session_id: this.company(o.slug).sid, to: o.to, body });
       else await s.company(o.slug).call("/messages", "POST", { to: o.to, body });
       this.reply = null; done();
       if (o && this.open === o) await this.loadMessages();
