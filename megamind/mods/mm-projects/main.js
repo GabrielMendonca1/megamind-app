@@ -58,6 +58,20 @@ export default class MegamindProjects extends View {
     run("layout.resize", on ? { id: BLOCK, px: 38 } : { id: BLOCK, weight: 1.2 });
   }
 
+  // Local spaces whose folder belongs to no company or personal project: one click links them.
+  unlinked() {
+    const all = [...Object.values(this.projects).flat(), ...this.personal].filter((p) => p.folder);
+    return spaces().filter((sp) => !sp.machine && sp.folder && !all.some((p) => inside(sp.folder, p.folder)));
+  }
+
+  link(sp, cx) {
+    cx.spawn(async (cx) => {
+      await addPersonal(sp.folder);
+      this.personal = await personalProjects();
+      cx.notify();
+    });
+  }
+
   addFolder(cx) {
     cx.spawn(async (cx) => {
       const folder = await pickFolder({ prompt: "Escolha a pasta do projeto" }).catch(() => null);
@@ -178,7 +192,9 @@ export default class MegamindProjects extends View {
       .bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted).hover((s) => s.bg(t.hover))
       .tooltip("Pessoal: pastas fora das empresas")
       .on_click((_e, cx) => { this.company = PERSONAL.slug; localStorage.setItem("company", PERSONAL.slug); if (this.collapsed) this.fold(false); cx.notify(); })
-      .child(svg("mods/workspace-chrome/folder.svg").size(13));
+      .child(svg("mods/workspace-chrome/folder.svg").size(13))
+      .when(this.unlinked().length > 0 && !on, (el) => el.relative()
+        .child(div().absolute().top(-2).right(-2).w(7).h(7).rounded(4).bg(t.working).border_1().border_color(t.chrome)));
   }
 
   section(t, title, right, color) {
@@ -268,6 +284,16 @@ export default class MegamindProjects extends View {
             h_flex().mx(6).px(8).py(4).gap(9).items_center()
               .child(div().w(8).h(8).rounded(4).border_1().border_color(t.dim))
               .child(div().flex_1().truncate().text_size(12.5).text_color(t.dim).child(p.title || p.id))))))
+        .when(this.company === PERSONAL.slug && this.unlinked().length > 0, (el) => el
+          .child(div().px(14).pt(8).pb(4).text_size(12).text_color(t.dim).child("Spaces sem projeto"))
+          .children(this.unlinked().map((sp) => h_flex().id("u-" + sp.id).mx(6).px(8).py(5).gap(9).items_center().rounded(7)
+            .hover((s) => s.bg(t.hover))
+            .child(div().w(8).h(8).rounded(4).flex_none().border_1().border_color(t.dim))
+            .child(div().flex_1().min_w(0).truncate().text_size(12.5).text_color(t.muted).child(sp.name))
+            .child(h_flex().id("link-" + sp.id).gap(4).px(6).py(2).rounded(5).items_center().cursor_pointer().text_size(11.5)
+              .text_color(t.muted).hover((s) => s.bg(t.raised).text_color(t.foreground)).tooltip(sp.folder)
+              .on_click((_e, cx) => this.link(sp, cx))
+              .child(svg("mods/workspace-chrome/plus.svg").size(11)).child("Projeto")))))
         .when(this.company === PERSONAL.slug, (el) => el.child(h_flex().id("mm-add").mx(6).px(8).py(6).gap(9).items_center().rounded(7)
           .text_size(12.5).text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
           .on_click((_e, cx) => this.addFolder(cx))
