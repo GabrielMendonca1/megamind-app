@@ -3,6 +3,7 @@ import { exec, home, readTextFile, window as appWindow } from "herdr";
 import { join } from "path";
 
 let root;
+export const old = "This company's hub has no chat yet. Update the hub.";
 export async function endpoint() {
   if (!root) {
     const win = appWindow()?.platform === "windows";
@@ -17,17 +18,17 @@ export async function endpoint() {
   return ep;
 }
 
-// hub(slug, path, method?, data?) calls /hub/{slug}{path} as the signed-in account of `email`.
+// call(path, method?, data?) as the signed-in account of `email`; 501 = the company hub is too old.
 export async function connect(email) {
   const ep = await endpoint();
   if (!ep) throw Error("The local mm is not available.");
   const request = async (path, method = "GET", data, account) => {
     const r = await fetch(ep.url + path, { method, body: data && JSON.stringify(data), headers: { Authorization: "Bearer " + ep.token,
       ...(account && { "Megamind-Account": account }), ...(data && { "Content-Type": "application/json" }) } });
-    if (!r.ok) throw Error(r.status === 409 ? "Conflict on the hub. Refresh and try again." : `mm could not finish the request (${r.status}).`);
+    if (!r.ok) throw Error(r.status === 501 ? old : r.status === 409 ? "Conflict on the hub. Refresh and try again." : `mm could not finish the request (${r.status}).`);
     return r.json();
   };
   const st = await request("/v1/status");
   if (!st.signed_in || !st.account?.id || st.account.email !== email) throw Error("The account changed. Wait for the catalog to refresh.");
-  return (slug, path, method, data) => request("/hub/" + encodeURIComponent(slug) + path, method, data, st.account.id);
+  return (path, method, data) => request(path, method, data, st.account.id);
 }

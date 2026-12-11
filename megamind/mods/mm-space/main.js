@@ -42,7 +42,7 @@ export default class MegamindChat extends View {
 
   async close() { this.stream?.close(); }
 
-  // The App that opens agents (inbox_open); hub_inbox says something arrived.
+  // The App that opens agents (inbox_open); chat and hub_inbox say something changed.
   listen(cx) {
     if (this.stream) return;
     this.stream = true;
@@ -51,7 +51,7 @@ export default class MegamindChat extends View {
         const api = await endpoint();
         this.stream = api && await openEvents(api, "inbox_open", (kind, ev) => {
           if (kind === "inbox_open") this.inbox(cx, api, ev);
-          if (kind === "hub_inbox" || kind === "inbox_open") this.hub.refresh(cx, this.hub.cat, true);
+          if (kind === "chat" || kind === "hub_inbox" || kind === "inbox_open") this.hub.refresh(cx, this.hub.cat, kind !== "chat");
         });
         await this.stream?.run();
       } catch (e) { console.warn("mm-space events", e); }
@@ -97,7 +97,7 @@ export default class MegamindChat extends View {
   }
 
   preview(d, c) {
-    const m = c?.last_message, who = m?.author_name && ([d.myName, d.handle].includes(m.author_name) ? "You" : m.author_name);
+    const m = c?.last_message, who = m?.author_name && (m.author_name === d.myName ? "You" : m.author_name);
     return m ? (who ? who + ": " : "") + (m.body_placeholder ? "Attachment" : m.body) : "";
   }
 
@@ -159,7 +159,9 @@ export default class MegamindChat extends View {
         time: own[0].created_at, unread: n > 0, last: (n ? n + " waiting for you · " : "") + own[0].title, open: { slug: d.slug, kind: "own", title: "Your agents" } }));
       const g = d.convs.find((c) => c.kind === "group");
       if (g && match("geral")) body.child(this.row(t, "g-" + d.slug, { icon: this.face(t, 24, "", "hash"), name: "geral", time: g.last_message_at,
-        unread: h.unread(g), last: this.preview(d, g), open: { slug: d.slug, kind: "group", title: "geral", with: "#" + g.channel } }));
+        unread: h.unread(g), last: this.preview(d, g), open: { slug: d.slug, kind: "group", title: "geral", with: g.channel } }));
+      for (const c of d.convs.filter((c) => c.kind === "space" && match(c.name))) body.child(this.row(t, "s-" + c.channel, { icon: this.face(t, 24, "", "hash"),
+        name: c.name, time: c.last_message_at, unread: h.unread(c), last: this.preview(d, c), open: { slug: d.slug, kind: "space", title: c.name, with: c.channel } }));
       const people = d.people.filter((p) => match(p.name)).map((p) => {
         const c = d.convs.find((c) => c.kind === "dm" && c.handle === p.handle), asks = h.asks(d, p), newer = asks.find((a) => a.created_at > (c?.last_message_at ?? ""));
         return { p, c, newer, waiting: asks.some((a) => h.toMe(d, a) && a.status === "sent"), time: newer?.created_at ?? c?.last_message_at ?? "" };
@@ -180,7 +182,10 @@ export default class MegamindChat extends View {
 
   conversation(t) {
     const h = this.hub, o = h.open, d = h.company(o.slug), p = d?.people.find((x) => x.handle === o.person);
-    const items = [...h.messages, ...(!d ? [] : o.kind === "own" ? h.asks(d, null) : p ? h.asks(d, p) : [])].sort((a, b) => a.created_at.localeCompare(b.created_at));
+    // DMs carry their asks as messages (kind "ask"); the inbox copy has the body and sender.
+    const items = !d ? [] : o.kind === "own" ? h.asks(d, null).toReversed() : h.messages.map((m) => m.kind === "ask"
+      ? d.asks.find((a) => a.id === m.ask.id) ?? { ...m.ask, created_at: m.created_at, from_label: m.author_name, to_owner: m.author_id === d.me ? p?.id : d.me, to_owner_name: o.title }
+      : { ...m, agent: m.author_kind === "agent", who: m.author_id === d.me && m.author_kind === "human" ? "You" : m.author_name || "?" });
     if (h.fresh) { h.fresh = false; this.scroll.scroll_to_item(items.length); }
     const note = o.kind === "own" && !h.reply && "Answer with the buttons on each request.";
     return v_flex().size_full()
@@ -188,7 +193,7 @@ export default class MegamindChat extends View {
         (_e, cx) => { h.open = h.reply = null; cx.notify(); }))
       .child(stop(v_flex().flex_1().min_h(0))
         .children((p?.agents ?? []).map((a) => h_flex().pl(44).pr(14).h(24).gap(7).items_center().text_size(12.5)
-          .child(svg(ICON("agent")).size(12).text_color(t.muted)).child(div().flex_1().truncate().child(a.label || "Agente"))
+          .child(svg(ICON("agent")).size(12).text_color(t.muted)).child(div().flex_1().truncate().child(a.note || a.label || "Agent"))
           .child(a.state === "working" ? svg(ICON("spinner")).size(11).text_color(t.working).spin(900) : div().size(7).mx(2).rounded(4).border(1.3).border_color(t[a.state] ?? t.dim))))
         .child(div().h(1).flex_none().bg(t.border))
         .child(v_flex().id("mm-messages").flex_1().min_h(0).px(14).py(8).gap(12).overflow_y_scrollbar().track_scroll(this.scroll).child(div().flex_1())
