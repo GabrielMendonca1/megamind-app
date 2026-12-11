@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pt-br">
+<meta charset="utf-8">
+<title>mm-projects — protótipos</title>
+<style>
+  :root {
+    --canvas:#0f1113; --chrome:#191b1e; --raised:#24272b; --hover:#2a2d32; --selected:#2c3036;
+    --fg:#e8e9eb; --muted:#8d9198; --dim:#5c6067; --border:#2a2d31;
+    --working:#e3b341; --blocked:#f0883e; --done:#58a6ff; --idle:#6e7681; --ok:#7ee787;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#08090a; color:var(--fg); font:13px/1.35 -apple-system, "Inter", system-ui, sans-serif; padding:28px; }
+  h1 { font-size:18px; margin:0 0 4px; } .lead { color:var(--muted); margin:0 0 24px; max-width:900px; }
+  .row { display:flex; gap:28px; align-items:flex-start; flex-wrap:wrap; }
+  .card { width:268px; }
+  .card h2 { font-size:14px; margin:0 0 4px; } .card p { color:var(--muted); margin:0 0 12px; font-size:12px; min-height:48px; }
+  .side { background:var(--chrome); border-radius:12px; height:720px; overflow:hidden; display:flex; flex-direction:column; border:1px solid var(--border); }
+  .search { margin:10px; padding:7px 10px; background:var(--raised); border-radius:8px; color:var(--muted); display:flex; justify-content:space-between; }
+  .sec { display:flex; justify-content:space-between; align-items:center; padding:10px 14px 6px; color:var(--muted); font-size:12.5px; }
+  .sec b { color:var(--muted); font-weight:500; } .sec .r { color:var(--dim); font-size:12px; }
+  .it { display:flex; align-items:center; gap:9px; margin:0 6px; padding:6px 8px; border-radius:7px; cursor:default; }
+  .it:hover { background:var(--hover); } .it.sel { background:var(--selected); }
+  .it .n { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .it .m { color:var(--dim); font-size:12px; white-space:nowrap; }
+  .dot { width:7px; height:7px; border-radius:50%; flex:none; background:var(--idle); }
+  .dot.working { background:var(--working); } .dot.blocked { background:var(--blocked); } .dot.done { background:var(--done); } .dot.off { background:transparent; border:1px solid var(--dim); }
+  .sub { margin:0 6px 0 26px; padding:4px 8px; border-left:1px solid var(--border); color:var(--muted); font-size:12.5px; display:flex; gap:8px; }
+  .sub .n { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .sub .m { color:var(--dim); font-size:11.5px; }
+  .pick { display:inline-flex; gap:4px; align-items:center; color:var(--fg); font-weight:500; }
+  .chev { color:var(--dim); font-size:10px; }
+  .spacer { flex:1; } .foot { border-top:1px solid var(--border); padding:9px 14px; color:var(--muted); display:flex; justify-content:space-between; }
+  .tag { font-size:11px; color:var(--blocked); border:1px solid #f0883e55; padding:0 6px; border-radius:5px; }
+  .chips { display:flex; gap:6px; padding:4px 14px 8px; }
+  .chip { width:28px; height:28px; border-radius:8px; display:grid; place-items:center; font-size:11px; font-weight:600; background:var(--raised); color:var(--muted); position:relative; }
+  .chip.on { background:#3b2f63; color:#c9b8ff; } .chip .b { position:absolute; top:-2px; right:-2px; width:8px; height:8px; border-radius:50%; background:var(--blocked); border:2px solid var(--chrome); }
+  .more { color:var(--dim); padding:6px 14px; font-size:12px; }
+  .avatar { width:20px; height:20px; border-radius:6px; display:grid; place-items:center; font-size:10px; font-weight:600; background:var(--raised); color:var(--muted); flex:none; }
+  .cnt { color:var(--dim); font-size:11.5px; }
+</style>
+<h1>mm-projects — 3 protótipos</h1>
+<p class="lead">Mesma barra lateral do app (268 px, cores do tema escuro). Todos seguem o estilo das seções nativas (“Spaces”, “Agents”): título pequeno e cinza, linhas de 13 px, nada de cabeçalho grande nem botões-pílula. Projetos sem pasta nesta máquina saem da lista principal.</p>
+<div class="row">
+
+<!-- A -->
+<div class="card">
+  <h2>A · Projetos no lugar de Spaces</h2>
+  <p>Uma seção só. Empresa num seletor discreto no título. Cada projeto é um space: o status do agente à esquerda, branch à direita.</p>
+  <div class="side">
+    <div class="search"><span>Search or run</span><span>⇧⌘P</span></div>
+    <div class="sec"><span class="pick">ARCA <span class="chev">▾</span></span><span class="r">+</span></div>
+    <div class="it"><span class="dot blocked"></span><span class="n">Marqserv</span><span class="tag">precisa de você</span></div>
+    <div class="it sel"><span class="dot working"></span><span class="n">Mainframe</span><span class="m">main</span></div>
+    <div class="it"><span class="dot working"></span><span class="n">WGS — Controles de frota</span><span class="m">fix/estoque</span></div>
+    <div class="it"><span class="dot done"></span><span class="n">Contart</span><span class="m">main</span></div>
+    <div class="it"><span class="dot"></span><span class="n">GC2</span><span class="m">main</span></div>
+    <div class="it"><span class="dot"></span><span class="n">Isaro</span><span class="m">main</span></div>
+    <div class="it"><span class="dot"></span><span class="n">Pão Noss</span><span class="m">main</span></div>
+    <div class="it"><span class="dot"></span><span class="n">Riva — Radar de Licitações</span><span class="m">main</span></div>
+    <div class="more">+ 6 sem pasta nesta máquina</div>
+    <div class="spacer"></div>
+    <div class="sec"><b>Agents 4</b><span class="r">◷</span></div>
+    <div class="it"><span class="dot working"></span><span class="n">pi · Mainframe</span><span class="m">2m</span></div>
+    <div class="it"><span class="dot blocked"></span><span class="n">pi · Marqserv</span><span class="m">8m</span></div>
+    <div class="foot"><span>This computer ▾</span><span>⚙</span></div>
+  </div>
+</div>
+
+<!-- B -->
+<div class="card">
+  <h2>B · Árvore projeto → sessões</h2>
+  <p>Como no app antigo: “Precisa de você” em cima, cada projeto abre as sessões com o último prompt e há quanto tempo. Substitui Spaces e Agents.</p>
+  <div class="side">
+    <div class="search"><span>Search or run</span><span>⇧⌘P</span></div>
+    <div class="sec"><span class="pick">ARCA <span class="chev">▾</span></span><span class="r">+ Novo</span></div>
+    <div class="sec" style="color:var(--blocked)"><b style="color:var(--blocked)">⚑ Precisa de você</b></div>
+    <div class="it"><span class="dot blocked"></span><span class="n">Marqserv</span><span class="m">main</span></div>
+    <div class="sub"><span class="n">Confirma rodar a migração em produção?</span><span class="m">8m</span></div>
+    <div class="sec"><b>Projetos</b><span class="r">12</span></div>
+    <div class="it sel"><span class="dot working"></span><span class="n">Mainframe</span><span class="m">main</span></div>
+    <div class="sub"><span class="n">Ajustar o painel de devices</span><span class="m">2m</span></div>
+    <div class="sub"><span class="n">Revisar PR #84</span><span class="m">36m</span></div>
+    <div class="it"><span class="dot working"></span><span class="n">WGS</span><span class="m">fix/estoque</span></div>
+    <div class="sub"><span class="n">Corrigir saldo negativo no estoque</span><span class="m">5m</span></div>
+    <div class="it"><span class="dot done"></span><span class="n">Contart</span><span class="m">main</span></div>
+    <div class="it"><span class="dot"></span><span class="n">GC2</span><span class="m">main</span></div>
+    <div class="it"><span class="dot"></span><span class="n">Isaro</span><span class="m">main</span></div>
+    <div class="more">+ 6 sem pasta nesta máquina</div>
+    <div class="spacer"></div>
+    <div class="foot"><span>This computer ▾</span><span>⚙</span></div>
+  </div>
+</div>
+
+<!-- C -->
+<div class="card">
+  <h2>C · Empresas em ícones + Spaces nativo</h2>
+  <p>Mantém Spaces e Agents do Herdr. Em cima, só os ícones das empresas (bolinha quando algo precisa de você). Clicar numa empresa filtra os spaces e oferece abrir projetos que ainda não estão abertos.</p>
+  <div class="side">
+    <div class="search"><span>Search or run</span><span>⇧⌘P</span></div>
+    <div class="chips"><div class="chip on">AR<span class="b"></span></div><div class="chip">OM</div><div class="chip" style="color:var(--dim)">＋</div></div>
+    <div class="sec"><b>Spaces · ARCA</b><span class="r">+</span></div>
+    <div class="it sel"><span class="avatar">MF</span><span class="n">Mainframe</span><span class="cnt">2 agentes</span></div>
+    <div class="it"><span class="avatar">MQ</span><span class="n">Marqserv</span><span class="tag">precisa</span></div>
+    <div class="it"><span class="avatar">WG</span><span class="n">WGS</span><span class="cnt">1 agente</span></div>
+    <div class="sec"><b>Abrir projeto</b></div>
+    <div class="it"><span class="dot off"></span><span class="n" style="color:var(--muted)">Contart</span></div>
+    <div class="it"><span class="dot off"></span><span class="n" style="color:var(--muted)">GC2</span></div>
+    <div class="it"><span class="dot off"></span><span class="n" style="color:var(--muted)">Isaro</span></div>
+    <div class="more">mais 9…</div>
+    <div class="spacer"></div>
+    <div class="sec"><b>Agents 4</b><span class="r">◷</span></div>
+    <div class="it"><span class="dot working"></span><span class="n">pi · Mainframe</span><span class="m">2m</span></div>
+    <div class="it"><span class="dot blocked"></span><span class="n">pi · Marqserv</span><span class="m">8m</span></div>
+    <div class="foot"><span>This computer ▾</span><span>⚙</span></div>
+  </div>
+</div>
+
+</div>
+</html>
