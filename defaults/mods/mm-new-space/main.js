@@ -1,6 +1,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { run, props, closeOverlay, theme, spaces, shared, setShared, exec, home, appHome, readTextFile } from "herdr";
+import { connect, unavailable } from "./api.js";
 import { norm, projectOf } from "./spaces.js";
 
 // "Novo space": a name, a catalog project, an optional new branch (a git worktree) and who sees it.
@@ -24,6 +25,7 @@ export default class MegamindNewSpace extends View {
   init(_props, cx) {
     const p = props() ?? {};
     const cat = shared("mm.catalog");
+    this.email = cat?.email;
     this.options = [{ c: null, p: null }, ...(cat?.companies ?? []).flatMap((c) => (cat.projects?.[c.slug] ?? []).filter((x) => x.folder).map((x) => ({ c, p: x })))];
     const here = projectOf(spaces().find((s) => s.active), cat, shared("mm.spaces"));
     const want = p.project ? { c: p.company, p: p.project } : here ? { c: here.company.slug, p: here.project.id } : null;
@@ -81,8 +83,18 @@ export default class MegamindNewSpace extends View {
       if (!r.ok) return r.err || "git worktree add falhou.";
       folder = path;
     }
+    let hub = null;
+    if (this.shared) {
+      const client = await connect(o.c.slug, this.email);
+      if (client?.features.includes("spaces_v1")) {
+        try {
+          const { id } = await client.call("/spaces", "POST", { project: o.p.id, name, branch });
+          hub = { id, account: client.account };
+        } catch (e) { if (e.message !== unavailable) throw e; }
+      }
+    }
     const meta = { ...(shared("mm.spaces") ?? {}) };
-    meta[folder] = { company: o.c.slug, project: o.p.id, shared: this.shared, name };
+    meta[folder] = { company: o.c.slug, project: o.p.id, shared: this.shared, name, branch, hub };
     setShared("mm.spaces", meta);
     run("space.new", { name, folder, argv: ["pi"] });
     return "";

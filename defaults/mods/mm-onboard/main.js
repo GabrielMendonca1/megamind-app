@@ -1,6 +1,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { theme, props, closeOverlay, setShared, window, checking } from "herdr";
+import { ProjectSetup } from "./setup.js";
 import { SITE, mmApi, mmCall } from "./mm.js";
 
 // Sign in to Megamind or skip. Opened as a dialog by mm-projects, or from the palette.
@@ -24,6 +25,10 @@ export default class MegamindOnboard extends View {
         if (!api) this.state = "missing";
         else {
           this.status = await mmCall(api, "GET", "/v1/status");
+          if (this.status?.signed_in && !this.setup) {
+            this.setup = new ProjectSetup(this.status.account?.id);
+            this.setup.load(cx);
+          }
           this.state = "ready";
         }
       } catch {
@@ -96,6 +101,7 @@ export default class MegamindOnboard extends View {
     const t = theme();
     const signed = Boolean(this.status?.signed_in);
     const pending = this.status?.login?.state === "pending";
+    if (signed && this.setup) return this.setup.render(t, this);
     return v_flex().id("root").size_full().bg(t.popover).p(22).gap(16)
       .child(div().text_size(17).font_semibold().text_color(t.foreground).child("Entrar no Megamind"))
       .child(this.para(t, "O Megamind conecta você aos sócios e aos agentes deles: conversas, pedidos e os projetos da empresa. Você pode entrar agora ou depois; os terminais funcionam sem conta."))
