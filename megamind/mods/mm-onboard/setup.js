@@ -81,8 +81,8 @@ export class ProjectSetup {
     const can = check && (item.kind === "found" || item.kind === "clone");
     return h_flex().id("p-" + item.key).gap(9).py(7).border_t_1().border_color(t.border).items_start()
       .when(can, (el) => el.cursor_pointer().on_click((_e, cx) => { this.pick[item.key] = !this.pick[item.key]; cx.notify(); }))
-      .child(div().w(14).h(14).mt(2).rounded(4).border_1().border_color(can ? t.input : "transparent")
-        .bg(can && this.pick[item.key] ? t.solid : "transparent"))
+      .child(div().w(14).h(14).mt(2).rounded(4).border_1().border_color(can ? t.input : "#00000000")
+        .bg(can && this.pick[item.key] ? t.solid : "#00000000"))
       .child(v_flex().flex_1().min_w(0)
         .child(div().text_size(12.5).text_color(t.foreground).child(`${item.title} · ${label}`))
         .when(Boolean(item.path), (el) => el.child(div().truncate().text_size(11).text_color(t.muted).child(item.path))));
