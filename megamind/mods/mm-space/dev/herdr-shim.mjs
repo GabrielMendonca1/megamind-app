@@ -1,0 +1,12 @@
+import { readFile } from "node:fs/promises";
+export const exec = async () => ({ code: 0, stdout: process.env.MEGAMIND_HOME, stderr: "" });
+export const home = () => { throw Error("tests never read the real home"); };
+export const readTextFile = (p) => readFile(p, "utf8").catch(() => null);
+export const window = () => ({ platform: "macos", visible: true });
+export const checking = () => false;
+export const calls = [];
+export const run = (name, args) => { calls.push([name, args]); return null; };
+export const notify = (n) => { calls.push(["notify", n]); return "n"; };
+export const spaces = () => [];
+export const shared = () => null;
+export const setShared = () => null;

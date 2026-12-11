@@ -64,9 +64,11 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          # Megamind ships macOS and Windows only.
-          - { target: macos-aarch64, runner: macos-15 }
-          - { target: windows-x86_64, runner: windows-2022 }
+          # Megamind ships macOS and Windows only, built on our own machines:
+          # Gabriel's Mac, and a partner's PC once vars.WINDOWS_RUNNER is set
+          # (e.g. ["self-hosted","megamind-windows"]); until then GitHub's.
+          - { target: macos-aarch64, runner: [self-hosted, megamind-mac] }
+          - { target: windows-x86_64, runner: "${{ fromJSON(vars.WINDOWS_RUNNER || '\"windows-2022\"') }}" }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     defaults:
@@ -226,7 +228,7 @@ jobs:
     needs: build
     if: github.event_name == 'push' && github.ref_type == 'tag' && github.triggering_actor == 'GabrielMendonca1'
     environment: release
-    runs-on: macos-15
+    runs-on: [self-hosted, megamind-mac]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -256,7 +258,7 @@ jobs:
     needs: [sign-macos, publish]
     if: github.event_name == 'push' && github.ref_type == 'tag' && github.triggering_actor == 'GabrielMendonca1'
     environment: release
-    runs-on: macos-15
+    runs-on: [self-hosted, megamind-mac]
     timeout-minutes: 40
     continue-on-error: true
     steps:

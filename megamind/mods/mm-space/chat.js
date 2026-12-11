@@ -1,120 +1,125 @@
-import { checking, window as appWindow, shared, setShared } from "herdr";
-import { connect, unavailable } from "./api.js";
-import { norm } from "./spaces.js";
+// The Megamind chat of every company of the account: people, conversations, spaces and the
+// asks agents sent to this person. Contract: megamind/wiki/contrato-hub.md.
+import { checking, window as appWindow } from "herdr";
+import { session, unavailable } from "./api.js";
 
 const esc = encodeURIComponent;
+const seenKey = "seen"; // channel -> last_message_at already shown (localStorage, per mod)
 
-// A new object per active workspace / chat selection. An in-flight read or send
-// may finish after switching: its results only ever update the old object.
-export class Chat {
-  // input and scroll belong to the view (created in init): GPUI state can't be made during render.
-  constructor(space, info, email, meta, selection, input, scroll) {
-    this.space = space; this.info = info; this.email = email; this.meta = meta;
-    this.selection = selection ?? {}; this.rooms = []; this.people = []; this.dms = []; this.messages = []; this.asks = [];
-    this.input = input; this.scroll = scroll;
+export class Hub {
+  constructor() {
+    this.companies = []; this.messages = []; this.open = null; this.reply = null;
     this.hint = "Carregando…";
+    const raw = localStorage.getItem(seenKey);
+    this.seen = raw ? JSON.parse(raw) : null; // null: first run, everything so far counts as read
   }
 
-  dispose() { this.closed = true; }
-
-  refresh(cx) {
-    if (this.closed || checking() || !this.info || this.loading || this.busy || appWindow()?.visible === false) return;
+  refresh(cx, cat) {
+    this.cat = cat;
+    if (checking() || this.loading || appWindow()?.visible === false) return;
     this.loading = true;
     cx.spawn(async (cx) => {
-      try { await this.load(); }
-      catch (e) {
-        this.client = null; this.room = null; this.target = null;
-        this.messages = []; this.rooms = []; this.people = []; this.dms = [];
-        this.hint = e.message || "Não foi possível ler a conversa.";
-      } finally { this.loading = false; cx.notify(); }
+      try { await this.load(cat); this.hint = ""; }
+      catch (e) { this.s = null; this.companies = []; this.hint = e.message || "Não foi possível ler o Megamind."; }
+      finally { this.loading = false; cx.notify(); }
     });
   }
 
-  async load() {
-    const { company, project } = this.info;
-    const c = await connect(company.slug, this.email);
-    if (!c) throw Error("O mm local não está disponível.");
-    if ((this.client && c.account !== this.client.account) || (this.meta?.hub && c.account !== this.meta.hub.account)) throw Error("Este space pertence a outra conta.");
-    const hasSpaces = c.features.includes("spaces_v1"), hasChat = c.features.includes("chat_person_v1");
-    // Agents' questions to a person are requests (megamind wiki: contrato-hub.md), not chat text.
-    const asks = c.hub("/me/requests?box=inbox&status=open&limit=50").then(r => r.items.filter(q => q.project_id === project.id), () => []);
-    const [rooms, people, convs] = await Promise.all([
-      hasSpaces ? c.call("/spaces?project=" + esc(project.id)) : null,
-      hasChat ? c.call("/people") : null, hasChat ? c.call("/conversations") : null,
-    ]);
-    const id = this.selection.room || this.meta?.hub?.id;
-    const room = id && rooms?.items.find(s => s.id === id);
-    const joined = room?.members.some(p => p.id === company.user);
-    const dm = this.selection.dm;
-    const to = hasChat && (dm ? people.items.some(p => p.handle && "@" + p.handle === dm) && dm : joined && "space:" + id);
-    const prior = to && this.target === to ? this.messages : [];
-    const since = prior.length ? "?since=" + esc(prior[prior.length - 1].id) : "";
-    const fresh = to ? (await c.call("/conversations/" + esc(to) + "/messages" + since)).items : [];
-    if (this.closed) return;
-    const follow = !prior.length || this.scroll.offset().y + this.scroll.viewport_size().height >= this.scroll.content_size().height - 2;
-    this.asks = await asks;
-    this.rooms = rooms?.items ?? []; this.people = people?.items ?? []; this.dms = convs?.items.filter(x => x.kind === "dm" && x.handle) ?? [];
-    this.messages = prior.concat(fresh).slice(-200);
-    this.client = c; this.room = room; this.joined = joined; this.target = to; this.hasSpaces = hasSpaces;
-    this.hint = to ? "Nenhuma mensagem ainda." : !hasChat || !hasSpaces && !dm ? unavailable : room ? "Entre no space para ler e enviar mensagens." : id ? "Space não encontrado neste projeto." : this.info.shared ? "Publique o space para conversar com a equipe." : "Este space é só seu.";
-    if (fresh.length && follow) this.scroll.scroll_to_bottom();
+  async load(cat) {
+    const s = await session(cat?.email);
+    if (!s) throw Error("O mm local não está disponível.");
+    const chat = s.features.includes("chat_person_v1"), rooms = s.features.includes("spaces_v1");
+    const companies = await Promise.all((cat?.companies ?? []).map(async (c) => {
+      const api = s.company(c.slug);
+      const d = { slug: c.slug, name: c.name || c.slug, me: c.user, people: [], convs: [], spaces: [], asks: [], unsupported: !chat, error: "" };
+      const soft = (p) => p.then((r) => r, (e) => { if (e.message === unavailable) d.unsupported = true; else d.error = e.message; return null; });
+      const [people, convs, sp, asks] = await Promise.all([
+        chat ? soft(api.call("/people")) : null, chat ? soft(api.call("/conversations")) : null,
+        rooms ? soft(api.call("/spaces")) : null, soft(api.hub("/me/requests?box=inbox&status=open&limit=50")),
+      ]);
+      d.people = people?.items ?? []; d.convs = convs?.items ?? []; d.spaces = sp?.items ?? []; d.asks = asks?.items ?? [];
+      return d;
+    }));
+    this.s = s; this.companies = companies;
+    if (!this.seen) {
+      this.seen = {};
+      for (const d of companies) for (const c of d.convs) if (c.last_message_at) this.seen[c.channel] = c.last_message_at;
+      this.saveSeen();
+    }
+    if (this.open) await this.loadMessages();
+  }
+
+  saveSeen() { localStorage.setItem(seenKey, JSON.stringify(this.seen)); }
+  company(slug) { return this.companies.find((d) => d.slug === slug); }
+  conv(d, channel) { return d?.convs.find((c) => c.channel === channel); }
+  unread(c) { return Boolean(c?.last_message_at) && c.last_message_at > (this.seen?.[c.channel] ?? ""); }
+
+  // Live agents of a person, from every space of the company (the hub reports them per member).
+  agentsOf(d, user) {
+    const out = new Map();
+    for (const sp of d?.spaces ?? []) for (const m of sp.members) if (m.id === user) for (const a of m.agents) out.set(a.session_id, a);
+    return [...out.values()];
+  }
+
+  // o = { slug, channel, to, title, kind, user?, space? }
+  show(cx, o) {
+    this.open = o; this.messages = []; this.reply = null; this.error = "";
+    this.markSeen();
+    cx.spawn(async (cx) => { try { await this.loadMessages(); } catch (e) { this.error = e.message; } cx.notify(); });
+  }
+
+  markSeen() {
+    const c = this.open && this.conv(this.company(this.open.slug), this.open.channel);
+    if (c?.last_message_at) { this.seen[c.channel] = c.last_message_at; this.saveSeen(); }
+  }
+
+  async loadMessages() {
+    const o = this.open;
+    if (!o || !this.s || (o.kind === "space" && !o.joined)) return;
+    const prior = this.messages, since = prior.length ? "?since=" + esc(prior[prior.length - 1].id) : "";
+    const r = await this.s.company(o.slug).call("/conversations/" + esc(o.channel) + "/messages" + since);
+    if (this.open !== o) return;
+    this.messages = prior.concat(r.items).slice(-300);
+    if (r.items.length) this.fresh = true;
+    this.markSeen();
   }
 
   action(cx, fn) {
-    if (!this.client || this.busy) return;
+    if (!this.s || this.busy) return;
     this.busy = true; this.error = ""; cx.notify();
-    cx.spawn(async cx => {
-      try { await fn(); }
+    cx.spawn(async (cx) => {
+      try { await fn(this.s); }
       catch (e) { this.error = e.message || "Não foi possível concluir."; }
-      finally { this.busy = false; this.refresh(cx); cx.notify(); }
+      finally { this.busy = false; cx.notify(); }
+    });
+  }
+
+  send(cx, text, done) {
+    const o = this.open, reply = this.reply, body = text.trim();
+    if (!body || (!reply && !o?.to)) return;
+    this.action(cx, async (s) => {
+      if (reply) await s.company(reply.slug).hub("/me/requests/" + esc(reply.ask.id) + "/reply", "POST",
+        { status: reply.ask.status === "sent" ? "accepted" : "done", result: body });
+      else await s.company(o.slug).call("/messages", "POST", { to: o.to, body });
+      this.reply = null; done();
+      if (o && this.open === o) await this.loadMessages();
+      await this.load(this.cat);
     });
   }
 
   // POST /me/requests/{id}/reply: sent -> accepted | declined; accepted -> in_progress | done | failed.
-  answer(cx, ask, status, result) {
-    const c = this.client;
-    this.action(cx, async () => { await c.hub("/me/requests/" + esc(ask.id) + "/reply", "POST", { status, result }); });
-  }
-
-  send(cx) {
-    const draft = this.input.value(), body = draft.trim();
-    const to = this.target, reply = this.reply, c = this.client;
-    if (!body || (!to && !reply?.status)) return;
-    this.action(cx, async () => {
-      if (reply?.status) await c.hub("/me/requests/" + esc(reply.id) + "/reply", "POST", { status: reply.status === "sent" ? "accepted" : "done", result: body });
-      else await c.call("/messages", "POST", { to, body, reply_to: reply?.id });
-      if (this.closed) return;
-      if (this.input.value() === draft) this.input.set_value("");
-      this.reply = null;
-      this.scroll.scroll_to_bottom();
+  answer(cx, slug, ask, status, result) {
+    this.action(cx, async (s) => {
+      await s.company(slug).hub("/me/requests/" + esc(ask.id) + "/reply", "POST", { status, result });
+      await this.load(this.cat);
     });
   }
 
-  save(fields) {
-    const all = { ...(shared("mm.spaces") ?? {}) }, key = norm(this.space.folder);
-    const meta = { company: this.info.company.slug, project: this.info.project.id, name: this.space.name, ...this.meta, ...fields };
-    // A remote action may finish after a new space has reused the checkout.
-    if (JSON.stringify(all[key]) !== JSON.stringify(this.meta)) return;
-    all[key] = meta; setShared("mm.spaces", all);
-  }
-
-  publish(cx) {
-    const { project } = this.info, c = this.client;
-    this.action(cx, async () => {
-      const branch = this.meta?.branch || this.space.branch || "main";
-      const { id } = await c.call("/spaces", "POST", { project: project.id, name: this.space.name, branch });
-      this.save({ shared: true, branch, hub: { id, account: c.account } });
-    });
-  }
-
-  membership(cx, verb) {
-    const { id } = this.room, c = this.client;
-    this.action(cx, async () => {
-      if (verb === "delete") {
-        await c.call("/spaces/" + esc(id), "DELETE");
-        if (this.meta?.hub?.id === id) this.save({ shared: false, hub: null });
-        this.confirm = false;
-      } else await c.call("/spaces/" + esc(id) + "/" + verb, "POST");
+  join(cx, slug, space) {
+    this.action(cx, async (s) => {
+      await s.company(slug).call("/spaces/" + esc(space.id) + "/join", "POST");
+      await this.load(this.cat);
+      if (this.open?.channel === "space:" + space.id) { this.open = { ...this.open, joined: true, to: this.open.channel }; await this.loadMessages(); }
     });
   }
 }

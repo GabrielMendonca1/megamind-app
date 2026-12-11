@@ -4,7 +4,7 @@ import { join } from "path";
 
 export const unavailable = "Ainda não disponível neste hub.";
 let root;
-async function endpoint() {
+export async function endpoint() {
   if (!root) {
     const win = appWindow()?.platform === "windows";
     const env = win ? await exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "[Console]::Write($env:MEGAMIND_HOME)"])
@@ -36,7 +36,20 @@ export async function connect(slug, email) {
   if (!status.signed_in || !status.account?.id || status.account.email !== email) throw Error("A conta mudou. Aguarde o catálogo atualizar.");
   const prefix = "/v1/companies/" + encodeURIComponent(slug);
   return { account: status.account.id, features: status.features ?? [],
+    raw: (path, method = "GET", data) => request(path, method, data, status.account.id),
     call: (path, method = "GET", data) => request(prefix + path, method, data, status.account.id),
     // mm's hub proxy (/hub/{slug}/...): asks addressed to this person live in /me/requests.
     hub: (path, method = "GET", data) => request("/hub/" + encodeURIComponent(slug) + path, method, data, status.account.id) };
+}
+
+// One status read for every company of the account (the chat panel lists them all).
+export async function session(email) {
+  const api = await endpoint();
+  if (!api) return null;
+  const c = await connect("_", email);
+  const companyOf = (slug) => {
+    const base = "/v1/companies/" + encodeURIComponent(slug), proxy = "/hub/" + encodeURIComponent(slug);
+    return { call: (path, method, data) => c.raw(base + path, method, data), hub: (path, method, data) => c.raw(proxy + path, method, data) };
+  };
+  return { api, account: c.account, features: c.features, company: companyOf, raw: c.raw };
 }
