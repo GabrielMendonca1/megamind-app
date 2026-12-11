@@ -36,4 +36,4 @@ O objetivo é seguir o upstream de perto e customizar o mínimo.
 | `Cargo.toml` | versão `<upstream>-megamind.<n>` |
 | `defaults/layouts/main.json` | bloco `megamind` (mod `mm-projects`) entre Spaces e Agents; coluna `space-side` (mod `mm-space`) à direita; `tabs-row` com o botão `mm-space-toggle` no fim das abas |
 | `defaults/mods/sheet-side/main.js` | o + de Spaces abre `mm-new-space` em vez de `space.new`; o ícone da busca usa a marca em `mm-projects`; clicar em "Agents" recolhe o bloco `agents` até o título (`foldAgents`) |
-| `defaults/mods/sheet-side/spaces.js` | `person()`: quem está em cada space, embaixo dele numa linha de ramo, lidas de `shared("space.people")` (publicado por `mm-projects`) |
+| `defaults/mods/sheet-side/spaces.js` | `people()`: as iniciais de quem está em cada space, no fim da linha, lidas de `shared("space.people")` (publicado por `mm-projects`) |

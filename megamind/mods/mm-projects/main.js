@@ -132,8 +132,7 @@ export default class MegamindProjects extends View {
     for (const sp of spaces()) {
       if (sp.machine) continue;
       const m = meta[norm(sp.folder)] ?? meta[sp.folder];
-      if (m?.company || all.some((p) => inside(sp.folder, p.folder)))
-        out[sp.id] = [{ ...this.me, agents: agents().filter((a) => a.space === sp.id).length }];
+      if (m?.company || all.some((p) => inside(sp.folder, p.folder))) out[sp.id] = [this.me];
     }
     const json = JSON.stringify(out);
     if (json !== this.peopleJson) { this.peopleJson = json; setShared("space.people", out); }

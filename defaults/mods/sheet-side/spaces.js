@@ -527,7 +527,7 @@ export class SpaceList {
     const on = w.active;
     const emoji = EMOJI.exec(w.name)?.[0];
     const letters = lettersOn();
-    const row = v_flex()
+    return v_flex()
       .relative()
       .id(`space-${w.id}`)
       .px(8)
@@ -577,28 +577,18 @@ export class SpaceList {
           .when(!tree && !letters, el => el.child(h_flex().w(15).flex_none().items_center().justify_center()
             .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(fill))))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
-          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
+          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())
+          .when(!tree, el => el.child(this.people(w, t))),
       );
-    const people = tree ? [] : shared("space.people")?.[w.id] ?? [];
-    return people.length ? v_flex().flex_none().child(row).children(people.slice(0, 4).map((p, i) => this.person(p, t, i))) : row;
   }
 
-  // Megamind: who is in the space, under it on a branch line, from shared "space.people" (FORK.md).
-  person(p, t, i) {
-    const branch = (pl) => div().w(9).h(12).mt(-12).ml(pl).flex_none().border_l(1).border_b(1).rounded_bl(6).border_color(t.border);
-    const bots = p.agents > 0 && h_flex().h(22).flex_none().pl(37).gap(6).items_center()
-      .child(branch(0))
-      .child(svg("mods/mm-projects/robot.svg").size(13).flex_none().text_color(t.dim))
-      .child(div().text_size(11.5).text_color(t.dim).child(`${p.agents} ${p.agents === 1 ? "agente" : "agentes"}`));
-    return v_flex().flex_none().child(this.personRow(p, t)).when(Boolean(bots), el => el.child(bots));
-  }
-
-  personRow(p, t) {
-    return h_flex().h(24).flex_none().pl(15).gap(6).items_center()
-      .child(div().w(9).h(12).mt(-12).flex_none().border_l(1).border_b(1).rounded_bl(6).border_color(t.border))
-      .child(div().size(16).flex_none().rounded_full().flex().items_center().justify_center()
-        .bg(p.color ?? t.raised).text_size(8.5).font_semibold().text_color(p.fg ?? t.foreground).child(p.initials ?? "?"))
-      .child(div().min_w(0).truncate().text_size(12).text_color(t.muted).child(p.name ?? ""));
+  // Megamind: who is in the space, as small initials at the row's end, from shared "space.people" (FORK.md).
+  people(w, t) {
+    const list = (shared("space.people")?.[w.id] ?? []).slice(0, 3);
+    return h_flex().flex_none().children(list.map((p, i) =>
+      div().size(16).rounded_full().flex().items_center().justify_center().when(i > 0, d => d.ml(-4))
+        .bg(p.color ?? t.raised).border_1().border_color(t.chrome).text_size(8.5).font_semibold()
+        .text_color(p.fg ?? t.foreground).child(p.initials ?? "?")));
   }
 
   compact({ w }, t, fill) {
