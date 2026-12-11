@@ -1,5 +1,5 @@
 import { View, div, image, svg } from "gpui-kit";
-import { v_flex, h_flex, Input } from "gpui-base";
+import { v_flex, h_flex, Input, InputState, VirtualListScrollHandle } from "gpui-base";
 import { run, spaces, agents, theme, shared, openOverlay } from "herdr";
 import { Chat } from "./chat.js";
 import { norm, projectOf } from "./spaces.js";
@@ -23,6 +23,9 @@ export function newSpace(props) {
 
 export default class MegamindSpace extends View {
   init(_props, cx) {
+    this.input = InputState.new({ placeholder: "Escreva uma mensagem…" });
+    this.input.on("submit", (_, cx) => this.chat?.send(cx));
+    this.scroll = VirtualListScrollHandle.new();
     cx.timer.every(5000, cx => this.chat?.refresh(cx));
   }
 
@@ -46,7 +49,8 @@ export default class MegamindSpace extends View {
   choose(cx, selection) {
     const c = this.chat;
     c.dispose();
-    this.chat = new Chat(c.space, c.info, c.email, c.meta, selection);
+    this.input.set_value("");
+    this.chat = new Chat(c.space, c.info, c.email, c.meta, selection, this.input, this.scroll);
     this.chat.refresh(cx); cx.notify();
   }
 
@@ -122,15 +126,10 @@ export default class MegamindSpace extends View {
     const key = JSON.stringify([space?.id, space?.name, space?.branch, info?.company.slug, info?.company.user, info?.project.id, cat?.email, meta]);
     if (this.key !== key) {
       this.key = key;
-      const previous = this.chat; this.chat = null;
-      cx.spawn(async cx => {
-        previous?.dispose();
-        if (this.key !== key) return;
-        this.chat = new Chat(space, info, cat?.email, meta);
-        this.chat.refresh(cx); cx.notify();
-      });
+      this.chat?.dispose();
+      this.chat = new Chat(space, info, cat?.email, meta, null, this.input, this.scroll);
+      try { this.chat.refresh(cx); } catch (e) { console.warn("mm-space refresh", e); } // the 5 s timer retries
     }
-    if (!this.chat) return div().size_full().bg(t.chrome);
     const c = this.chat, room = c.room;
     const members = room?.members ?? [];
     const isOwner = room && room.owner === info.company.user;

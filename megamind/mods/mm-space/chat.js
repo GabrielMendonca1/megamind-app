@@ -1,4 +1,3 @@
-import { InputState, VirtualListScrollHandle } from "gpui-base";
 import { checking, window as appWindow, shared, setShared } from "herdr";
 import { connect, unavailable } from "./api.js";
 import { norm } from "./spaces.js";
@@ -8,16 +7,15 @@ const esc = encodeURIComponent;
 // A new object per active workspace / chat selection. An in-flight read or send
 // may finish after switching: its results only ever update the old object.
 export class Chat {
-  constructor(space, info, email, meta, selection = {}) {
+  // input and scroll belong to the view (created in init): GPUI state can't be made during render.
+  constructor(space, info, email, meta, selection, input, scroll) {
     this.space = space; this.info = info; this.email = email; this.meta = meta;
-    this.selection = selection; this.rooms = []; this.people = []; this.dms = []; this.messages = []; this.asks = [];
-    this.input = InputState.new({ placeholder: "Escreva uma mensagem…" });
-    this.input.on("submit", (_, cx) => this.send(cx));
-    this.scroll = VirtualListScrollHandle.new();
+    this.selection = selection ?? {}; this.rooms = []; this.people = []; this.dms = []; this.messages = []; this.asks = [];
+    this.input = input; this.scroll = scroll;
     this.hint = "Carregando…";
   }
 
-  dispose() { this.closed = true; this.input.release(); this.scroll.release(); }
+  dispose() { this.closed = true; }
 
   refresh(cx) {
     if (this.closed || checking() || !this.info || this.loading || this.busy || appWindow()?.visible === false) return;
