@@ -114,10 +114,9 @@ export default class MegamindProjects extends View {
     return list;
   }
 
+  // Asks first: the dialog sets the name, branch and who sees the space.
   open(project) {
-    const space = spaces().find((s) => norm(s.folder) === norm(project.folder));
-    if (space) run("space.select", { id: space.id });
-    else run("space.new", { name: project.title || project.id, folder: norm(project.folder), argv: ["pi"] });
+    openOverlay({ mod: "mm-new-space", kind: "dialog", width: 500, height: 540, props: { company: this.company, project: project.id } });
   }
 
   label(a, cwd) {

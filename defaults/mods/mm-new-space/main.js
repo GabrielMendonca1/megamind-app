@@ -24,16 +24,17 @@ export default class MegamindNewSpace extends View {
   init(_props, cx) {
     const p = props() ?? {};
     const cat = shared("mm.catalog");
-    this.options = (cat?.companies ?? []).flatMap((c) => (cat.projects?.[c.slug] ?? []).filter((x) => x.folder).map((x) => ({ c, p: x })));
+    this.options = [{ c: null, p: null }, ...(cat?.companies ?? []).flatMap((c) => (cat.projects?.[c.slug] ?? []).filter((x) => x.folder).map((x) => ({ c, p: x })))];
     const here = projectOf(spaces().find((s) => s.active), cat, shared("mm.spaces"));
     const want = p.project ? { c: p.company, p: p.project } : here ? { c: here.company.slug, p: here.project.id } : null;
-    this.pick = Math.max(0, this.options.findIndex((o) => want && o.c.slug === want.c && o.p.id === want.p));
+    this.pick = Math.max(0, this.options.findIndex((o) => want && o.c?.slug === want.c && o.p?.id === want.p));
+    if (this.pick === 0 && this.options.length > 1 && !want) this.pick = 1;
     this.shared = true;
     this.picking = false;
     this.error = "";
     this.busy = false;
     this.name = InputState.new({ placeholder: "checkout-novo" });
-    this.branch = InputState.new({ placeholder: "mesmo nome do space" });
+    this.branch = InputState.new({ placeholder: "vazio: a pasta do projeto, como está" });
     this.focus = "name";
     for (const [key, input] of [["name", this.name], ["branch", this.branch]]) {
       input.on("change", (_e, cx) => { this.error = ""; cx.notify(); });
@@ -61,8 +62,8 @@ export default class MegamindNewSpace extends View {
     const name = this.name.value().trim();
     if (!name) return "Dê um nome ao space.";
     const o = this.options[this.pick];
-    if (!o) return "Escolha um projeto.";
-    const branch = slug(this.branch.value().trim() || name);
+    if (!o?.p) { run("space.new", { name }); return ""; }
+    const branch = slug(this.branch.value().trim());
     let folder = norm(o.p.folder);
     if (branch) {
       const top = await git(folder, ["rev-parse", "--show-toplevel"]);
@@ -101,7 +102,8 @@ export default class MegamindNewSpace extends View {
   render(cx) {
     const t = theme();
     const o = this.options[this.pick];
-    const branchHint = this.branch.value().trim() ? "nova, a partir da atual" : slug(this.name.value()) ? slug(this.name.value()) : "";
+    const branchHint = this.branch.value().trim() ? "worktree novo" : "";
+    const local = !o?.p;
     const choice = (on, title, sub, value) => h_flex().id("vis-" + value).flex_1().p(11).gap(10).rounded(8).cursor_pointer()
       .bg(t.background).border(1).border_color(on ? t.foreground : t.input)
       .on_click((_e, cx) => { this.shared = value; cx.notify(); })
@@ -118,17 +120,18 @@ export default class MegamindNewSpace extends View {
         .child(h_flex().id("mm-proj").h(38).px(12).gap(9).items_center().rounded(8).bg(t.background).border(1)
           .border_color(this.picking ? t.accent : t.input).cursor_pointer()
           .on_click((_e, cx) => { this.picking = !this.picking; cx.notify(); })
-          .when(Boolean(o), (el) => el.child(this.orgIcon(t, o.c)).child(div().flex_1().truncate().child(o.p.title || o.p.id))
+          .when(!local, (el) => el.child(this.orgIcon(t, o.c)).child(div().flex_1().truncate().child(o.p.title || o.p.id))
             .child(div().text_size(12.5).text_color(t.muted).child(o.c.name || o.c.slug)))
-          .when(!o, (el) => el.child(div().flex_1().text_color(t.dim).child("Nenhum projeto com pasta neste computador")))
+          .when(local, (el) => el.child(svg(ICON("folder")).size(15).text_color(t.muted)).child(div().flex_1().text_color(t.muted).child("Sem projeto (space local)")))
           .child(svg(ICON("chevron-down")).size(12).text_color(t.muted)))
         .when(this.picking, (el) => el.child(v_flex().id("mm-proj-list").max_h(150).overflow_y_scroll().rounded(8).border(1).border_color(t.border).bg(t.background).py(4)
           .children(this.options.map((x, i) => h_flex().id("o-" + i).mx(4).px(8).h(28).gap(9).items_center().rounded(6).cursor_pointer()
             .bg(i === this.pick ? t.selected : t.background).hover((s) => s.bg(t.hover))
             .on_click((_e, cx) => { this.pick = i; this.picking = false; cx.notify(); })
-            .child(this.orgIcon(t, x.c)).child(div().flex_1().truncate().child(x.p.title || x.p.id))
-            .child(div().text_size(12).text_color(t.dim).child(x.c.name || x.c.slug))))))))
-      .when(!this.picking, (el) => el
+            .when(!x.p, (el) => el.child(svg(ICON("folder")).size(15).text_color(t.muted)).child(div().flex_1().text_color(t.muted).child("Sem projeto (space local)")))
+            .when(Boolean(x.p), (el) => el.child(this.orgIcon(t, x.c)).child(div().flex_1().truncate().child(x.p.title || x.p.id))
+              .child(div().text_size(12).text_color(t.dim).child(x.c.name || x.c.slug)))))))))
+      .when(!this.picking && !local, (el) => el
         .child(this.field(t, "Branch", this.input(t, "branch", this.branch, branchHint)))
         .child(this.field(t, "Quem vê", h_flex().gap(8)
           .child(choice(this.shared, "Compartilhado", "Quem é da empresa vê e pode entrar", true))
