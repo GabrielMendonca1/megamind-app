@@ -29,7 +29,7 @@ O objetivo é seguir o upstream de perto e customizar o mínimo.
 | `scripts/test_distribution.py`, `scripts/test-uninstall-windows.ps1`, `scripts/fixtures/codesign/*` | testes e fixtures acompanham os nomes acima |
 | `README.md` | caminho do app no macOS |
 | `defaults/frame/welcome/main.js` | título "Bem-vindo ao Megamind" (o login virou o mod `mm-onboard`) |
-| `defaults/frame/welcome/herdr.png` | logo do Megamind no welcome e no topo da barra lateral (nome mantido: outros mods o referenciam) |
+| `defaults/frame/welcome/herdr.png` | logo do Megamind no welcome (nome mantido: outros mods o referenciam) |
 | `megamind/mods/*` | mods do Megamind (fonte). `scripts/megamind-sync` copia para `defaults/mods` antes do build; `scripts/megamind-dev` espelha no app aberto (a cada 1 s) para hot reload |
 | `defaults/layouts/main.json` | bloco `megamind` (mod `mm-projects`) entre Spaces e Agents; coluna `space-side` (mod `mm-space`) à direita; `tabs-row` com o botão `mm-space-toggle` no fim das abas |
-| `defaults/mods/sheet-side/main.js` | o + de Spaces abre `mm-new-space` em vez de `space.new` (1 linha) |
+| `defaults/mods/sheet-side/main.js` | o + de Spaces abre `mm-new-space` em vez de `space.new`; o ícone da busca usa a marca em `mm-projects` |
