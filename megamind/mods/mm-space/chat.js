@@ -55,7 +55,7 @@ export class Hub {
       const soft = (p) => p.then((r) => r, (e) => { if (e.message === unavailable) d.unsupported = true; else d.error = e.message; return null; });
       const [people, convs, sp, asks] = await Promise.all([
         chat ? soft(api.call("/people")) : null, chat ? soft(api.call("/conversations")) : null,
-        rooms ? soft(api.call("/spaces")) : null, soft(api.hub("/me/requests?box=inbox&status=open&limit=50")),
+        rooms ? soft(api.call("/spaces")) : null, soft(api.hub("/me/requests?box=all&limit=100")),
       ]);
       d.people = people?.items ?? []; d.convs = convs?.items ?? []; d.spaces = sp?.items ?? []; d.asks = asks?.items ?? [];
       if (d.unsupported) await this.legacy(api, c, d).catch((e) => { d.error = e.message; });
@@ -84,6 +84,19 @@ export class Hub {
       online: p.app_online, agents: (p.sessions ?? []).map((a) => ({ session_id: a.session_id, label: a.label, note: a.note, project: a.project_id, state: a.status, last_seen: a.last_seen })) }));
     d.convs = channels.items ?? [];
   }
+
+  // Requests ("asks") belong in the conversation with the other person, like messages.
+  pending(d) { return (d?.asks ?? []).filter((a) => this.toMe(d, a) && ["sent", "accepted", "in_progress"].includes(a.status)); }
+  // Requests to a person (to_kind actor); owners are hub user ids. Session-to-session work stays out.
+  toMe(d, a) { return a.to_kind === "actor" && a.to_owner === d.me && a.from_owner !== d.me; }
+  fromMe(d, a) { return a.to_kind === "actor" && a.from_owner === d.me && a.to_owner !== d.me; }
+  same(p, ...keys) { return keys.some((k) => k && (k === p.id || k === p.handle || k === p.name)); }
+  asksWith(d, p) {
+    return (d?.asks ?? []).filter((a) => this.toMe(d, a) ? this.same(p, a.from_owner, a.from_owner_name)
+      : this.fromMe(d, a) && this.same(p, a.to_owner, a.to_owner_name));
+  }
+  // My own agents asking me have no other person: a conversation of their own.
+  selfAsks(d) { return (d?.asks ?? []).filter((a) => a.to_kind === "actor" && a.from_owner === d.me && a.to_owner === d.me); }
 
   saveSeen() { localStorage.setItem(seenKey, JSON.stringify(this.seen)); }
   company(slug) { return this.companies.find((d) => d.slug === slug); }
