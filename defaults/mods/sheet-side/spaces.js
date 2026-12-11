@@ -527,7 +527,7 @@ export class SpaceList {
     const on = w.active;
     const emoji = EMOJI.exec(w.name)?.[0];
     const letters = lettersOn();
-    return v_flex()
+    const row = v_flex()
       .relative()
       .id(`space-${w.id}`)
       .px(8)
@@ -577,18 +577,20 @@ export class SpaceList {
           .when(!tree && !letters, el => el.child(h_flex().w(15).flex_none().items_center().justify_center()
             .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(fill))))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
-          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())
-          .when(!tree, el => el.child(this.people(w, t))),
+          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
       );
+    const people = tree ? [] : shared("space.people")?.[w.id] ?? [];
+    return people.length ? v_flex().flex_none().child(row).child(this.people(people, t)) : row;
   }
 
-  // Megamind: who is in the space, as small initials at the row's end, from shared "space.people" (FORK.md).
-  people(w, t) {
-    const list = (shared("space.people")?.[w.id] ?? []).slice(0, 3);
-    return h_flex().flex_none().children(list.map((p, i) =>
-      div().size(16).rounded_full().flex().items_center().justify_center().when(i > 0, d => d.ml(-4))
-        .bg(p.color ?? t.raised).border_1().border_color(t.chrome).text_size(8.5).font_semibold()
-        .text_color(p.fg ?? t.foreground).child(p.initials ?? "?")));
+  // Megamind: who is in the space, one line of initials under it (wraps when full),
+  // from shared "space.people" (FORK.md).
+  people(list, t) {
+    return h_flex().flex_none().pl(15).pb(2).items_start()
+      .child(div().w(9).h(9).flex_none().border_l(1).border_b(1).rounded_bl(5).border_color(t.border))
+      .child(h_flex().flex_1().min_w(0).flex_wrap().gap(3).pl(4).children(list.map((p) =>
+        div().size(16).rounded_full().flex().items_center().justify_center()
+          .bg(p.color ?? t.raised).text_size(8.5).font_semibold().text_color(p.fg ?? t.foreground).child(p.initials ?? "?"))));
   }
 
   compact({ w }, t, fill) {
