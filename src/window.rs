@@ -10,7 +10,6 @@ mod floats;
 mod movable;
 mod pane_drag;
 mod pane_size;
-mod stack_drag; // Megamind (FORK.md)
 mod titlebar;
 
 use crate::layout::{Axis, Background as Paint, Content, Divider, Fit, HeaderContent, Kind, Line, Node, PaneFrame, Size as Span};
@@ -5556,7 +5555,6 @@ impl AppWindow {
     fn drag_to(&mut self, pos: Point<Pixels>) {
         let Some(d) = &self.drag else { return };
         let (container, index, axis) = (d.container.clone(), d.index, d.axis);
-        if axis == Axis::Column && self.stack_drag(&container, index, f32::from(pos.y)) { return; } // Megamind (FORK.md)
         let node = self.shown_chrome().find(&container)
             .or_else(|| self.model.tabs().find_map(|tab| tab.root.find(&container)));
         let Some(node) = node else { return };
