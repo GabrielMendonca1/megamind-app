@@ -34,7 +34,7 @@ export default class MegamindNewSpace extends View {
     this.error = "";
     this.busy = false;
     this.name = InputState.new({ placeholder: "checkout-novo" });
-    this.branch = InputState.new({ placeholder: "vazio: a pasta do projeto, como está" });
+    this.branch = InputState.new({ value: "main", placeholder: "main" });
     this.focus = "name";
     for (const [key, input] of [["name", this.name], ["branch", this.branch]]) {
       input.on("change", (_e, cx) => { this.error = ""; cx.notify(); });
@@ -63,13 +63,19 @@ export default class MegamindNewSpace extends View {
     if (!name) return "Dê um nome ao space.";
     const o = this.options[this.pick];
     if (!o?.p) { run("space.new", { name }); return ""; }
-    const branch = slug(this.branch.value().trim());
+    const branch = slug(this.branch.value().trim()) || "main";
     let folder = norm(o.p.folder);
-    if (branch) {
-      const top = await git(folder, ["rev-parse", "--show-toplevel"]);
-      if (!top.ok) return "A pasta do projeto não é um repositório git.";
+    const top = await git(folder, ["rev-parse", "--show-toplevel"]);
+    if (!top.ok) return "A pasta do projeto não é um repositório git.";
+    // A checkout already on that branch (the project folder, for main) is used as is.
+    const list = await git(top.out, ["worktree", "list", "--porcelain"]);
+    const there = list.out.split("\n\n").map((b) => ({ path: /^worktree (.+)$/m.exec(b)?.[1], branch: /^branch refs\/heads\/(.+)$/m.exec(b)?.[1] }))
+      .find((w) => w.branch === branch);
+    const exists = (await git(top.out, ["show-ref", "--verify", "--quiet", "refs/heads/" + branch])).ok;
+    if (there?.path) folder = norm(there.path);
+    else if (branch === "main" && !exists) folder = norm(top.out); // repo without main (master, trunk): its folder
+    else {
       const path = (await worktreeRoot()) + "/" + top.out.split("/").pop() + "/" + dash(branch);
-      const exists = (await git(top.out, ["show-ref", "--verify", "--quiet", "refs/heads/" + branch])).ok;
       const add = exists ? ["worktree", "add", path, branch] : ["worktree", "add", "-b", branch, path, "HEAD"];
       const r = await git(top.out, add);
       if (!r.ok) return r.err || "git worktree add falhou.";
@@ -102,7 +108,8 @@ export default class MegamindNewSpace extends View {
   render(cx) {
     const t = theme();
     const o = this.options[this.pick];
-    const branchHint = this.branch.value().trim() ? "worktree novo" : "";
+    const b = slug(this.branch.value().trim()) || "main";
+    const branchHint = b === "main" ? "a pasta do projeto" : "worktree próprio";
     const local = !o?.p;
     const choice = (on, title, sub, value) => h_flex().id("vis-" + value).flex_1().p(11).gap(10).rounded(8).cursor_pointer()
       .bg(t.background).border(1).border_color(on ? t.foreground : t.input)
