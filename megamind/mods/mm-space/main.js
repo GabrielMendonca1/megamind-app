@@ -9,29 +9,29 @@ import { openInbox, projectOf } from "./inbox.js";
 // Right column: the Megamind chat (prototype: megamind/prototypes/megamind-chat.html).
 const ICON = (n) => n === "agent" ? "icons/pi.svg" : (/^(chat|hash|enter)$/.test(n) ? "mods/mm-space/" : "mods/workspace-chrome/") + n + ".svg";
 const FACES = ["#b9d6f5", "#f4cfa4", "#c4e5b7", "#dcc6f1", "#f3c1c1", "#c9e3e6"];
-const STEPS = { sent: "enviado", accepted: "aceito", in_progress: "em andamento", done: "feito" };
-const ENDED = { declined: "recusado", failed: "falhou", expired: "expirou" };
-const ANSWER = { accepted: "Aprovado.", declined: "Recusado.", done: "Concluído." };
+const STEPS = { sent: "sent", accepted: "accepted", in_progress: "in progress", done: "done" };
+const ENDED = { declined: "declined", failed: "failed", expired: "expired" };
+const ANSWER = { accepted: "Approved.", declined: "Declined.", done: "Done." };
 const lines = (s) => (s || "").replace(/\*\*/g, "").split(/\n+/).map((l) => l.trim()).filter(Boolean);
-const agents = (n) => n + (n === 1 ? " agente" : " agentes");
+const agents = (n) => n + (n === 1 ? " agent" : " agents");
 const text = (size, color, s) => div().text_size(size).text_color(color).child(s ?? "");
 const stop = (el) => el.on_mouse_down("left", (_e, cx) => cx.stop_propagation()); // the column moves the window (main.json)
-// The shown space's project in that company: where "Pedir ao agente" asks.
+// The shown space's project in that company: where "Ask the agent" asks.
 const here = (slug) => { const s = spaces().find((s) => s.active && !s.machine); return (s && projectOf(s, slug)) || undefined; };
 
 function when(iso) {
   const d = new Date(iso), now = new Date(), pad = (n) => String(n).padStart(2, "0");
   if (!iso || isNaN(d)) return "";
   if (d.toDateString() === now.toDateString()) return pad(d.getHours()) + ":" + pad(d.getMinutes());
-  return new Date(now - 864e5).toDateString() === d.toDateString() ? "ontem" : pad(d.getDate()) + "/" + pad(d.getMonth() + 1);
+  return new Date(now - 864e5).toDateString() === d.toDateString() ? "yesterday" : pad(d.getDate()) + "/" + pad(d.getMonth() + 1);
 }
 
 export default class MegamindChat extends View {
   init(_props, cx) {
     this.hub = new Hub(); this.filter = localStorage.getItem("filter") || "all"; this.expanded = new Set();
-    this.search = InputState.new({ placeholder: "Buscar pessoa ou conversa" });
+    this.search = InputState.new({ placeholder: "Search people or conversations" });
     this.search.on("change", (_e, cx) => cx.notify());
-    this.compose = InputState.new({ placeholder: "Escreva uma mensagem…" });
+    this.compose = InputState.new({ placeholder: "Write a message…" });
     this.compose.on("submit", (_e, cx) => { const v = this.compose.value(); this.hub.send(cx, v, () => this.compose.value() === v && this.compose.set_value("")); });
     this.scroll = ScrollHandle.new();
     if (checking()) return;
@@ -97,8 +97,8 @@ export default class MegamindChat extends View {
   }
 
   preview(d, c) {
-    const m = c?.last_message, who = m?.author_name && ([d.myName, d.handle].includes(m.author_name) ? "Você" : m.author_name);
-    return m ? (who ? who + ": " : "") + (m.body_placeholder ? "Anexo" : m.body) : "";
+    const m = c?.last_message, who = m?.author_name && ([d.myName, d.handle].includes(m.author_name) ? "You" : m.author_name);
+    return m ? (who ? who + ": " : "") + (m.body_placeholder ? "Attachment" : m.body) : "";
   }
 
   header(t, title, sub, back) {
@@ -121,7 +121,7 @@ export default class MegamindChat extends View {
     const b = (title, status, primary) => this.button(t, status + q.id, title, (cx) => h.answer(cx, d.slug, q, status, ANSWER[status]), primary);
     return h_flex().gap(9).items_start().flex_none().child(this.face(t, 22, "", "agent"))
       .child(v_flex().flex_1().min_w(0).gap(4)
-        .child(h_flex().gap(6).child(div().flex_1().text_size(12.5).font_semibold().truncate().child(mine ? q.from_label || "agente" : "Pedido ao agente de " + q.to_owner_name))
+        .child(h_flex().gap(6).child(div().flex_1().text_size(12.5).font_semibold().truncate().child(mine ? q.from_label || "agent" : "Request to the agent of " + q.to_owner_name))
           .child(text(11.5, t.dim, when(q.created_at))))
         .child(v_flex().id("ask-" + q.id).p(9).gap(4).rounded(8).cursor_pointer().bg(t.background).border(1).border_color(replying ? t.accent : t.border)
           .on_click((_e, cx) => { open ? this.expanded.delete(q.id) : this.expanded.add(q.id); cx.notify(); })
@@ -130,10 +130,10 @@ export default class MegamindChat extends View {
           .child(h_flex().pt(2).gap(4).items_center().flex_wrap().text_size(11.5).children(ENDED[q.status] ? [text(11.5, t.blocked, ENDED[q.status])]
             : Object.values(STEPS).flatMap((l, i) => [i && svg(ICON("chevron-right")).size(10).text_color(t.dim),
               text(11.5, i === at && i < 3 ? t.working : i <= at ? t.foreground : t.dim, l)]).filter(Boolean))))
-        .when(Boolean(q.result), (el) => el.child(text(12, t.muted, "Resposta: " + q.result)))
+        .when(Boolean(q.result), (el) => el.child(text(12, t.muted, "Answer: " + q.result)))
         .when(mine && ACTIVE.includes(q.status), (el) => el.child(h_flex().gap(6).flex_wrap()
-          .children(q.status === "sent" ? [b("Aprovar", "accepted", true), b("Recusar", "declined")] : [b("Concluir", "done", true)])
-          .child(this.button(t, "re-" + q.id, replying ? "Cancelar" : "Responder", (cx) => {
+          .children(q.status === "sent" ? [b("Approve", "accepted", true), b("Decline", "declined")] : [b("Done", "done", true)])
+          .child(this.button(t, "re-" + q.id, replying ? "Cancel" : "Reply", (cx) => {
             h.reply = replying ? null : { slug: d.slug, ask: q };
             if (h.reply) this.compose.focus();
             cx.notify();
@@ -155,8 +155,8 @@ export default class MegamindChat extends View {
       body.child(text(12.5, t.muted, d.name).px(16).pt(16).pb(4));
       if (d.error) body.child(text(12, t.blocked, d.error).px(16).py(4));
       const own = h.asks(d, null).filter((a) => ACTIVE.includes(a.status)), n = own.filter((a) => a.status === "sent").length;
-      if (own.length && match("seus agentes")) body.child(this.row(t, "own-" + d.slug, { icon: this.face(t, 24, "", "agent"), name: "Seus agentes",
-        time: own[0].created_at, unread: n > 0, last: (n ? n + " esperando você · " : "") + own[0].title, open: { slug: d.slug, kind: "own", title: "Seus agentes" } }));
+      if (own.length && match("your agents")) body.child(this.row(t, "own-" + d.slug, { icon: this.face(t, 24, "", "agent"), name: "Your agents",
+        time: own[0].created_at, unread: n > 0, last: (n ? n + " waiting for you · " : "") + own[0].title, open: { slug: d.slug, kind: "own", title: "Your agents" } }));
       const g = d.convs.find((c) => c.kind === "group");
       if (g && match("geral")) body.child(this.row(t, "g-" + d.slug, { icon: this.face(t, 24, "", "hash"), name: "geral", time: g.last_message_at,
         unread: h.unread(g), last: this.preview(d, g), open: { slug: d.slug, kind: "group", title: "geral", with: "#" + g.channel } }));
@@ -166,15 +166,15 @@ export default class MegamindChat extends View {
       }).sort((a, b) => b.time.localeCompare(a.time) || a.p.name.localeCompare(b.p.name));
       for (const { p, c, newer, waiting, time } of people) body.child(this.row(t, "p-" + d.slug + p.handle, {
         icon: this.face(t, 24, p.name, null, p.online), name: p.name, time, unread: h.unread(c) || waiting,
-        last: newer ? (h.toMe(d, newer) ? "pediu: " : "você pediu: ") + newer.title : this.preview(d, c) || (p.agents.length ? agents(p.agents.length) : "@" + p.handle),
+        last: newer ? (h.toMe(d, newer) ? "asked: " : "you asked: ") + newer.title : this.preview(d, c) || (p.agents.length ? agents(p.agents.length) : "@" + p.handle),
         open: { slug: d.slug, kind: "dm", title: p.name, with: "@" + p.handle, person: p.handle, project: here(d.slug) } }));
     }
-    if (!this.rows) body.child(text(12.5, t.dim, h.companies.length ? q ? "Ninguém encontrado para “" + q + "”." : "" : h.hint || "Nenhuma empresa no Megamind.").px(16).py(10));
+    if (!this.rows) body.child(text(12.5, t.dim, h.companies.length ? q ? "No one found for “" + q + "”." : "" : h.hint || "No companies in Megamind.").px(16).py(10));
 
     return v_flex().size_full().child(this.header(t, "Megamind"))
       .child(stop(v_flex().flex_1().min_h(0))
         .when(h.companies.length > 1, (el) => el.child(h_flex().px(14).pb(6).gap(4).flex_wrap()
-          .child(chip("all", "Tudo", 0)).children(h.companies.map((d) => chip(d.slug, d.name, waiting(d))))))
+          .child(chip("all", "All", 0)).children(h.companies.map((d) => chip(d.slug, d.name, waiting(d))))))
         .child(body).child(this.field(t, this.search, svg(ICON("search")).size(13).text_color(t.dim))));
   }
 
@@ -182,7 +182,7 @@ export default class MegamindChat extends View {
     const h = this.hub, o = h.open, d = h.company(o.slug), p = d?.people.find((x) => x.handle === o.person);
     const items = [...h.messages, ...(!d ? [] : o.kind === "own" ? h.asks(d, null) : p ? h.asks(d, p) : [])].sort((a, b) => a.created_at.localeCompare(b.created_at));
     if (h.fresh) { h.fresh = false; this.scroll.scroll_to_item(items.length); }
-    const note = o.kind === "own" && !h.reply && "Responda pelos botões de cada pedido.";
+    const note = o.kind === "own" && !h.reply && "Answer with the buttons on each request.";
     return v_flex().size_full()
       .child(this.header(t, o.title, [d?.name, p?.online && "online", p?.agents.length && agents(p.agents.length)].filter(Boolean).join(" · "),
         (_e, cx) => { h.open = h.reply = null; cx.notify(); }))
@@ -197,14 +197,14 @@ export default class MegamindChat extends View {
             .child(v_flex().flex_1().min_w(0).gap(2)
               .child(h_flex().gap(6).items_center().child(div().text_size(12.5).font_semibold().truncate().child(m.who)).child(text(11.5, t.dim, when(m.created_at))))
               .children(lines(m.body).map((l) => div().text_size(13).child(l))))))
-          .when(!items.length, (el) => el.child(text(12.5, t.dim, o.kind === "dm" ? "Nenhuma mensagem com " + o.title + " ainda." : "Nenhuma mensagem ainda."))))
+          .when(!items.length, (el) => el.child(text(12.5, t.dim, o.kind === "dm" ? "No messages with " + o.title + " yet." : "No messages yet."))))
         .when(Boolean(h.error), (el) => el.child(text(12, t.blocked, h.error).px(14)))
-        .when(Boolean(h.reply), (el) => el.child(text(12, t.muted, "Resposta ao pedido: " + h.reply?.ask.title).px(14).truncate()))
-        // Prototype "Pedir ao agente dele": the next message becomes a request with status.
+        .when(Boolean(h.reply), (el) => el.child(text(12, t.muted, "Reply to the request: " + h.reply?.ask.title).px(14).truncate()))
+        // Prototype "Ask their agent": the next message becomes a request with status.
         .when(o.kind === "dm" && !h.reply, (el) => el.child(stop(h_flex().id("mm-ask").px(14).pt(6).gap(8).items_center().cursor_pointer().text_size(12.5))
           .on_click((_e, cx) => { o.ask = !o.ask; cx.notify(); })
           .child(div().w(26).h(15).p(2).rounded(8).flex().when(o.ask, (el) => el.justify_end()).bg(o.ask ? t.foreground : t.border).child(div().size(11).rounded(6).bg(t.background)))
-          .child(text(12.5, o.ask ? t.foreground : t.muted, "Pedir ao agente de " + o.title.split(/[ .]/)[0])).child(text(12.5, t.dim, "vira tarefa com status"))))
+          .child(text(12.5, o.ask ? t.foreground : t.muted, "Ask " + o.title.split(/[ .]/)[0])).child(text(12.5, t.dim, "becomes a task with status"))))
         .child(note ? text(12.5, t.dim, note).m(8).px(10).py(9).rounded(8).bg(t.raised)
           : this.field(t, this.compose, null, svg(ICON(h.busy ? "spinner" : "enter")).size(13).text_color(t.dim).when(h.busy, (el) => el.spin(900)))));
   }

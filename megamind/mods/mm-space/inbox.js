@@ -25,7 +25,7 @@ export function openInbox(ev) {
   const space = here.find((s) => s.active) ?? here[0], name = (ev.title || "pedido").slice(0, 60);
   if (space) run("tab.new", { space: space.id, name, folder: space.folder || ev.cwd, argv: argv(ev.env), focus: false });
   else run("space.new", { name, folder: ev.cwd, argv: argv(ev.env), focus: false });
-  notify({ title: "Novo pedido no Megamind", body: name + (space ? " · aberto em " + space.name : " · novo space"), level: "info",
+  notify({ title: "New Megamind request", body: name + (space ? " · opened in " + space.name : " · new space"), level: "info",
     action: space && { name: "space.select", args: { id: space.id } } });
   return "herdr-app:" + (space?.id ?? "new");
 }

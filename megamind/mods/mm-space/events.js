@@ -23,7 +23,7 @@ export async function openEvents(api, handle, onEvent) {
         if (head) {
           const h = next([13, 10, 13, 10]);
           if (h === null) continue;
-          if (!/^HTTP\/1\.[01] 200/.test(h)) throw Error("mm recusou o stream: " + h.split("\r\n")[0]);
+          if (!/^HTTP\/1\.[01] 200/.test(h)) throw Error("mm refused the stream: " + h.split("\r\n")[0]);
           head = false;
         }
         for (let f; (f = next([10, 10])) !== null;) {

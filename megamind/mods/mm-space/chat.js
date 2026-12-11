@@ -23,7 +23,7 @@ export class Hub {
   async mcp(slug, name, args) {
     const r = await this.hub(slug, "/mcp", "POST", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } });
     const out = JSON.parse(r.result?.content?.[0]?.text ?? "{}");
-    if (r.error || r.result?.isError) throw Error(out?.error?.message || r.error?.message || "O hub recusou " + name + ".");
+    if (r.error || r.result?.isError) throw Error(out?.error?.message || r.error?.message || "The hub refused " + name + ".");
     return out;
   }
 
@@ -32,7 +32,7 @@ export class Hub {
     if (Date.now() - (this.hellos[d.slug] ?? 0) < 24e4) return d.sid;
     d.sid ||= localStorage.getItem("sid:" + d.slug) || randomUUID();
     localStorage.setItem("sid:" + d.slug, d.sid);
-    const r = await this.mcp(d.slug, "hello", { session_id: d.sid, harness: "desktop", label: "app Megamind", features: ["inbox_open_v2"] });
+    const r = await this.mcp(d.slug, "hello", { session_id: d.sid, harness: "desktop", label: "Megamind app", features: ["inbox_open_v2"] });
     d.handle = r.you?.handle ?? ""; this.hellos[d.slug] = Date.now();
     return d.sid;
   }
@@ -43,7 +43,7 @@ export class Hub {
     this.loading = true;
     cx.spawn(async (cx) => {
       try { await this.load(cat, full || Date.now() - (this.fullAt ?? 0) > 3e4); this.hint = ""; }
-      catch (e) { this.hub = null; this.hint = e.message || "Não foi possível ler o Megamind."; }
+      catch (e) { this.hub = null; this.hint = e.message || "Could not read Megamind."; }
       this.loading = false; cx.notify();
       if (this.again !== undefined) { const f = this.again; this.again = undefined; this.refresh(cx, cat, f); }
     });
@@ -91,8 +91,8 @@ export class Hub {
     const name = (h) => d.people.find((p) => p.handle === h)?.name || h || "";
     const add = r.items.filter((m) => m.body !== undefined && !prior.some((x) => x.id === m.id)).map((m) => {
       const mine = m.from?.session_id === d.sid, agent = !mine && m.from?.kind === "agent";
-      return { id: m.id, created_at: m.created_at, agent, body: m.body_placeholder ? "Anexo" : m.body,
-        who: mine ? "Você" : name(m.from?.handle) + (agent && m.from.label ? " · " + m.from.label : "") };
+      return { id: m.id, created_at: m.created_at, agent, body: m.body_placeholder ? "Attachment" : m.body,
+        who: mine ? "You" : name(m.from?.handle) + (agent && m.from.label ? " · " + m.from.label : "") };
     });
     this.messages = prior.concat(add).slice(-300);
     this.fresh ||= add.length > 0;
@@ -102,7 +102,7 @@ export class Hub {
     if (!this.hub || this.busy) return;
     this.busy = true; this.error = ""; cx.notify();
     cx.spawn(async (cx) => {
-      try { await fn(); this.refresh(cx, this.cat, true); } catch (e) { this.error = e.message || "Não foi possível concluir."; }
+      try { await fn(); this.refresh(cx, this.cat, true); } catch (e) { this.error = e.message || "Could not finish."; }
       this.busy = false; cx.notify();
     });
   }
@@ -116,7 +116,7 @@ export class Hub {
     const o = this.open, r = this.reply, body = text.trim(), d = this.company(o?.slug);
     if (!body || !d) return;
     if (r) return this.answer(cx, r.slug, r.ask, r.ask.status === "sent" ? "accepted" : "done", body, done);
-    // "Pedir ao agente dele": a request to the person (request_create), tracked with status in their inbox.
+    // "Ask their agent": a request to the person (request_create), tracked with status in their inbox.
     if (o.with) this.act(cx, async () => {
       const sid = await this.hello(d);
       if (o.ask) await this.mcp(d.slug, "request_create", { from_session: sid, to: o.with, title: body.split("\n")[0].slice(0, 120), body,
