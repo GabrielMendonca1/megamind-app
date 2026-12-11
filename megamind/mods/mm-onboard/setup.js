@@ -3,15 +3,15 @@ import { v_flex, h_flex } from "gpui-base";
 import { mmApi, mmCall } from "./mm.js";
 
 // Project setup after sign-in. mm scans, clones and registers; this view only chooses.
-const KIND = { found: "Registrar pasta existente", clone: "Clonar e registrar", manual: "Sem clone automático", conflict: "Resolva no mm", registered: "Já registrado" };
+const KIND = { found: "Register existing folder", clone: "Clone and register", manual: "No automatic clone", conflict: "Resolve in mm", registered: "Already registered" };
 const RANK = Object.keys(KIND);
 const STEP = {
-  loading: ["Procurando projetos", "O mm está lendo as empresas e as pastas deste computador."],
-  choose: ["Projetos neste computador", "Revise as pastas e marque o que deseja configurar."],
-  confirm: ["Confirmar configuração", "Confira as ações. Nenhuma pasta será movida."],
-  applying: ["Configurando projetos", "O mm está registrando as pastas e clonando o que você marcou."],
-  done: ["Projetos configurados"],
-  error: ["Não foi possível continuar"],
+  loading: ["Looking for projects", "mm is reading your companies and the folders on this computer."],
+  choose: ["Projects on this computer", "Review the folders and check what you want to set up."],
+  confirm: ["Confirm setup", "Check the actions. No folder will be moved."],
+  applying: ["Setting up projects", "mm is registering the folders and cloning what you checked."],
+  done: ["Projects set up"],
+  error: ["Could not continue"],
 };
 
 // A plan's rows, by company, what is left to do first. Apply compares rows of two plans.
@@ -21,7 +21,7 @@ function rows(plan) {
     return [
       ...(c.matched ?? []).map((m) => row(c.slug + "/" + m.project_id, m.title || m.project_id, m.folder, m.by === "already_mapped" ? "registered" : "found")),
       ...(c.missing ?? []).map((m) => row(c.slug + "/" + m.project_id, m.title || m.project_id, m.target, m.clone_url && m.target ? "clone" : "manual")),
-      ...(c.conflicts ?? []).map((x) => row("conflict:" + x.folder, "Pasta em conflito", x.folder, "conflict")),
+      ...(c.conflicts ?? []).map((x) => row("conflict:" + x.folder, "Conflicting folder", x.folder, "conflict")),
     ];
   }).sort((a, b) => a.company.localeCompare(b.company) || RANK.indexOf(a.kind) - RANK.indexOf(b.kind));
 }
@@ -38,7 +38,7 @@ export class ProjectSetup {
     cx.spawn(async (cx) => {
       try {
         const api = await mmApi();
-        if (!api) throw Error("O mm não está rodando.");
+        if (!api) throw Error("mm is not running.");
         this.step = await work((method, path, body) => mmCall(api, method, path, body, this.account));
       } catch (e) {
         this.error = String(e?.message ?? e);
@@ -63,10 +63,10 @@ export class ProjectSetup {
       const want = this.selected();
       const plan = await mm("GET", "/v1/onboard/plan");
       const fresh = new Map(rows(plan).map((i) => [i.key, i]));
-      if (want.some((i) => fresh.get(i.key)?.kind !== i.kind || fresh.get(i.key)?.path !== i.path)) throw Error("Os projetos mudaram. Atualize a busca.");
+      if (want.some((i) => fresh.get(i.key)?.kind !== i.kind || fresh.get(i.key)?.path !== i.path)) throw Error("The projects changed. Refresh the search.");
       const keys = (kind) => want.filter((i) => i.kind === kind).map((i) => i.key);
       const r = await mm("POST", "/v1/onboard/apply", { plan_id: plan.plan_id, accept: keys("found"), clone: keys("clone") });
-      this.summary = `${r?.applied?.length ?? 0} registrado(s), ${r?.failed?.length ?? 0} com falha.`;
+      this.summary = `${r?.applied?.length ?? 0} registered, ${r?.failed?.length ?? 0} failed.`;
       return "done";
     });
   }
@@ -92,19 +92,19 @@ export class ProjectSetup {
     const go = (to) => (_e, cx) => { this.step = to; cx.notify(); };
     const close = () => owner.close("signed_in");
     const buttons = {
-      choose: [["setup-later", "Agora não", false, close], chosen.length && ["setup-review", "Revisar seleção", true, go("confirm")]],
-      confirm: [["setup-back", "Voltar", false, go("choose")],
-        ["setup-apply", chosen.some((i) => i.kind === "clone") ? "Confirmar clone e registro" : "Confirmar registro", true, (_e, cx) => this.apply(cx)]],
-      error: [["setup-close", "Fechar", false, close], ["setup-retry", "Atualizar busca", true, (_e, cx) => this.load(cx)]],
-      done: [["setup-done", "Concluir", true, close]],
+      choose: [["setup-later", "Not now", false, close], chosen.length && ["setup-review", "Review selection", true, go("confirm")]],
+      confirm: [["setup-back", "Back", false, go("choose")],
+        ["setup-apply", chosen.some((i) => i.kind === "clone") ? "Confirm clone and register" : "Confirm register", true, (_e, cx) => this.apply(cx)]],
+      error: [["setup-close", "Close", false, close], ["setup-retry", "Refresh search", true, (_e, cx) => this.load(cx)]],
+      done: [["setup-done", "Done", true, close]],
     }[step] ?? [];
     return v_flex().id("root").size_full().bg(t.popover).p(20).gap(8)
       .child(h_flex().justify_between().child(div().text_size(12).font_semibold().text_color(t.foreground).child("Megamind"))
-        .child(div().text_size(11).text_color(t.muted).child("● Conta conectada")))
+        .child(div().text_size(11).text_color(t.muted).child("● Account connected")))
       .child(div().text_size(17).font_semibold().text_color(t.foreground).child(title))
       .child(owner.para(t, hint ?? ""))
       .child(v_flex().id("projects").flex_1().min_h(0).overflow_y_scrollbar()
-        .when(step === "choose" && !list.length, (el) => el.child(owner.para(t, "Nenhum projeto encontrado nas empresas da conta.")))
+        .when(step === "choose" && !list.length, (el) => el.child(owner.para(t, "No projects found in this account's companies.")))
         .children(list.flatMap((i, n) => [
           ...(list[n - 1]?.company !== i.company ? [div().pt(6).pb(4).text_size(11.5).font_semibold().text_color(t.ansi6).child(i.company)] : []),
           this.row(t, i, step === "choose"),

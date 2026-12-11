@@ -4,8 +4,8 @@ import { exec, home, appHome, readTextFile, writeTextFile, window } from "herdr"
 import { join } from "path";
 
 export const SITE = "https://megamind.ogtecnologia.com.br";
-export const UNAVAILABLE = "Ainda não disponível neste hub.";
-export const PERSONAL = { slug: "pessoal", name: "Pessoal" };
+export const UNAVAILABLE = "Not available on this hub yet.";
+export const PERSONAL = { slug: "pessoal", name: "Personal" };
 
 // Windows paths compare with / and without case, as its file system does.
 export const norm = (p) => { const s = (p || "").replace(/\\/g, "/").replace(/\/+$/, ""); return /^[a-z]:\//i.test(s) ? s.toLowerCase() : s; };
@@ -17,22 +17,22 @@ export async function mmApi() {
   if (!root) {
     const win = window()?.platform === "windows";
     const env = await (win ? exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "[Console]::Write($env:MEGAMIND_HOME)"]) : exec("printenv", ["MEGAMIND_HOME"]));
-    if (env.code !== 0 && (win || env.code !== 1)) throw Error("Não foi possível localizar o mm.");
+    if (env.code !== 0 && (win || env.code !== 1)) throw Error("Could not find mm.");
     const dir = env.stdout.trim();
-    if (dir && !(win ? /^(?:[a-z]:[\\/]|\\\\)/i : /^\//).test(dir)) throw Error("MEGAMIND_HOME precisa ser absoluto.");
+    if (dir && !(win ? /^(?:[a-z]:[\\/]|\\\\)/i : /^\//).test(dir)) throw Error("MEGAMIND_HOME must be an absolute path.");
     root = dir || join(home(), ".config", "megamind");
   }
   const text = await readTextFile(join(root, "mm", "api.json")).catch(() => null);
   if (!text) return null;
   const api = JSON.parse(text);
-  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(api.url) || !api.token) throw Error("Endereço local do mm inválido.");
+  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(api.url) || !api.token) throw Error("Invalid local mm address.");
   return api;
 }
 
 export async function mmCall(api, method, path, body, account) {
   const headers = { Authorization: "Bearer " + api.token, "Content-Type": "application/json", ...(account && { "Megamind-Account": account }) };
   const r = await fetch(api.url + path, { method, headers, body: body && JSON.stringify(body) });
-  if (!r.ok) throw Error(r.status === 501 ? UNAVAILABLE : r.status === 409 ? "A conta ou o plano mudou. Atualize e tente de novo." : `O mm não concluiu ${path} (${r.status}).`);
+  if (!r.ok) throw Error(r.status === 501 ? UNAVAILABLE : r.status === 409 ? "The account or the plan changed. Refresh and try again." : `mm could not finish ${path} (${r.status}).`);
   return r.status === 204 ? null : r.json();
 }
 

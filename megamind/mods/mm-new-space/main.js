@@ -3,7 +3,7 @@ import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { run, props, closeOverlay, theme, spaces, shared, setShared, exec, home, appHome, readTextFile, pickFolder } from "herdr";
 import { PERSONAL, UNAVAILABLE, norm, inside, mmApi, mmCall, personalProjects, addPersonal } from "./mm.js";
 
-// "Novo space": a name, a catalog project, an optional new branch (a git worktree) and who sees it.
+// "New space": a name, a catalog project, an optional new branch (a git worktree) and who sees it.
 const ICON = (name) => "mods/workspace-chrome/" + name + ".svg";
 const slug = (s) => s.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9._/-]+/g, "-").replace(/^-+|-+$/g, "");
 const dash = (s) => s.replace(/\//g, "-");
@@ -26,7 +26,7 @@ async function hubSpace(company, email, body) {
   const api = await mmApi();
   const status = api && await mmCall(api, "GET", "/v1/status");
   if (!status) return null;
-  if (!status.signed_in || status.account?.email !== email) throw Error("A conta mudou. Aguarde o catálogo atualizar.");
+  if (!status.signed_in || status.account?.email !== email) throw Error("The account changed. Wait for the catalog to refresh.");
   if (!status.features?.includes("spaces_v1")) return null;
   try {
     const { id } = await mmCall(api, "POST", `/v1/companies/${encodeURIComponent(company)}/spaces`, body, status.account.id);
@@ -88,7 +88,7 @@ export default class MegamindNewSpace extends View {
   pickOther(cx) {
     this.picking = false;
     cx.spawn(async (cx) => {
-      const folder = await pickFolder({ prompt: "Escolha a pasta do space" }).catch(() => null);
+      const folder = await pickFolder({ prompt: "Choose the space folder" }).catch(() => null);
       if (folder) {
         const p = await addPersonal(folder);
         if (!this.options.some((o) => o.p?.id === p.id)) this.options.push({ c: PERSONAL, p });
@@ -112,7 +112,7 @@ export default class MegamindNewSpace extends View {
 
   async create() {
     const name = this.name.value().trim();
-    if (!name) return "Dê um nome ao space.";
+    if (!name) return "Give the space a name.";
     const o = this.options[this.pick];
     localStorage.setItem("last", JSON.stringify(!o?.p ? null : o.p.personal ? { folder: o.p.folder } : { c: o.c.slug, p: o.p.id }));
     localStorage.setItem("shared", this.shared ? "1" : "0");
@@ -122,7 +122,7 @@ export default class MegamindNewSpace extends View {
     const top = await git(folder, ["rev-parse", "--show-toplevel"]);
     // A personal folder does not need git: the space opens right there.
     if (!top.ok && o.p.personal) { run("space.new", { name, folder, argv: ["pi"] }); return ""; }
-    if (!top.ok) return "A pasta do projeto não é um repositório git.";
+    if (!top.ok) return "The project folder is not a git repository.";
     // A checkout already on that branch (the project folder, for main) is used as is.
     const list = await git(top.out, ["worktree", "list", "--porcelain"]);
     const there = list.out.split("\n\n").map((b) => ({ path: /^worktree (.+)$/m.exec(b)?.[1], branch: /^branch refs\/heads\/(.+)$/m.exec(b)?.[1] }))
@@ -134,7 +134,7 @@ export default class MegamindNewSpace extends View {
       const path = (await worktreeRoot()) + "/" + top.out.split("/").pop() + "/" + dash(branch);
       const add = exists ? ["worktree", "add", path, branch] : ["worktree", "add", "-b", branch, path, "HEAD"];
       const r = await git(top.out, add);
-      if (!r.ok) return r.err || "git worktree add falhou.";
+      if (!r.ok) return r.err || "git worktree add failed.";
       folder = path;
     }
     if (o.p.personal) { run("space.new", { name, folder, argv: ["pi"] }); return ""; }
@@ -168,7 +168,7 @@ export default class MegamindNewSpace extends View {
     const t = theme();
     const o = this.options[this.pick];
     const b = slug(this.branch.value().trim()) || "main";
-    const branchHint = b === "main" ? "a pasta do projeto" : "worktree próprio";
+    const branchHint = b === "main" ? "the project folder" : "its own worktree";
     const local = !o?.p;
     const choice = (on, title, sub, value) => h_flex().id("vis-" + value).flex_1().p(11).gap(10).rounded(8).cursor_pointer()
       .bg(t.background).border(1).border_color(on ? t.foreground : t.input)
@@ -179,41 +179,41 @@ export default class MegamindNewSpace extends View {
     return v_flex().id("mm-new-space").track_focus(this.handle).size_full().px(26).pt(22).pb(20).gap(14)
       .bg(t.popover).text_color(t.foreground).text_size(13.5)
       .child(v_flex().gap(8)
-        .child(div().text_size(18).child("Novo space"))
-        .child(div().text_size(13).text_color(t.muted).child("Um lugar de trabalho dentro de um projeto. Compartilhado, quem é da empresa vê quem está nele e pode entrar.")))
-      .child(this.field(t, "Nome", this.input(t, "name", this.name)))
-      .child(this.field(t, "Projeto", v_flex().gap(4)
+        .child(div().text_size(18).child("New space"))
+        .child(div().text_size(13).text_color(t.muted).child("A place to work inside a project. When shared, people in the company see who is in it and can join.")))
+      .child(this.field(t, "Name", this.input(t, "name", this.name)))
+      .child(this.field(t, "Project", v_flex().gap(4)
         .child(h_flex().id("mm-proj").h(38).px(12).gap(9).items_center().rounded(8).bg(t.background).border(1)
           .border_color(this.picking ? t.accent : t.input).cursor_pointer()
           .on_click((_e, cx) => { this.picking = !this.picking; cx.notify(); })
           .when(!local, (el) => el.child(this.orgIcon(t, o.c)).child(div().flex_1().truncate().child(o.p.title || o.p.id))
             .child(div().text_size(12.5).text_color(t.muted).child(o.c.name || o.c.slug)))
-          .when(local, (el) => el.child(svg(ICON("folder")).size(15).text_color(t.muted)).child(div().flex_1().text_color(t.muted).child("Sem projeto (space local)")))
+          .when(local, (el) => el.child(svg(ICON("folder")).size(15).text_color(t.muted)).child(div().flex_1().text_color(t.muted).child("No project (local space)")))
           .child(svg(ICON("chevron-down")).size(12).text_color(t.muted)))
         .when(this.picking, (el) => el.child(v_flex().id("mm-proj-list").max_h(150).overflow_y_scroll().rounded(8).border(1).border_color(t.border).bg(t.background).py(4)
           .children(this.options.map((x, i) => h_flex().id("o-" + i).mx(4).px(8).h(28).gap(9).items_center().rounded(6).cursor_pointer()
             .bg(i === this.pick ? t.selected : t.background).hover((s) => s.bg(t.hover))
             .on_click((_e, cx) => { this.pick = i; this.picking = false; cx.notify(); })
-            .when(!x.p, (el) => el.child(svg(ICON("folder")).size(15).text_color(t.muted)).child(div().flex_1().text_color(t.muted).child("Sem projeto (space local)")))
+            .when(!x.p, (el) => el.child(svg(ICON("folder")).size(15).text_color(t.muted)).child(div().flex_1().text_color(t.muted).child("No project (local space)")))
             .when(Boolean(x.p), (el) => el.child(this.orgIcon(t, x.c)).child(div().flex_1().truncate().child(x.p.title || x.p.id))
               .child(div().text_size(12).text_color(t.dim).child(x.c.name || x.c.slug)))))
           .child(h_flex().id("o-other").mx(4).px(8).h(28).gap(9).items_center().rounded(6).cursor_pointer().text_color(t.muted)
             .hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => this.pickOther(cx))
-            .child(svg(ICON("folder-plus")).size(15)).child(div().flex_1().child("Outra pasta neste computador…")))))))
+            .child(svg(ICON("folder-plus")).size(15)).child(div().flex_1().child("Another folder on this computer…")))))))
       .when(!this.picking && !local, (el) => el
         .child(this.field(t, "Branch", this.input(t, "branch", this.branch, branchHint))))
       .when(!this.picking && !local && !o.p.personal, (el) => el
-        .child(this.field(t, "Quem vê", h_flex().gap(8)
-          .child(choice(this.shared, "Compartilhado", "Quem é da empresa vê e pode entrar", true))
-          .child(choice(!this.shared, "Só eu", "Local, como hoje", false)))))
+        .child(this.field(t, "Who sees it", h_flex().gap(8)
+          .child(choice(this.shared, "Shared", "People in the company see it and can join", true))
+          .child(choice(!this.shared, "Only me", "Local, as today", false)))))
       .when(Boolean(this.error), (el) => el.child(div().text_size(12.5).text_color(t.blocked).child(this.error)))
       .child(div().flex_1())
       .child(h_flex().gap(8).justify_end()
         .child(div().id("mm-cancel").h(32).px(14).rounded(7).flex().items_center().bg(t.raised).cursor_pointer().hover((s) => s.bg(t.hover))
-          .on_click(() => this.close()).child("Cancelar"))
+          .on_click(() => this.close()).child("Cancel"))
         .child(h_flex().id("mm-create").h(32).px(14).gap(8).rounded(7).items_center().bg(t.foreground).text_color(t.background).cursor_pointer()
           .on_click((_e, cx) => this.go(cx))
           .when(this.busy, (el) => el.child(svg(ICON("spinner")).size(12).text_color(t.background).spin(900)))
-          .child(this.busy ? "Criando…" : "Criar space")));
+          .child(this.busy ? "Creating…" : "Create space")));
   }
 }

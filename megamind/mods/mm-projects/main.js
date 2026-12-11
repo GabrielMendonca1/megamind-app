@@ -53,7 +53,7 @@ export default class MegamindProjects extends View {
   // Saves a folder as a personal project: an open space's (linking it), or a picked one, then opened.
   addFolder(cx, linking) {
     cx.spawn(async (cx) => {
-      const folder = linking ?? await pickFolder({ prompt: "Escolha a pasta do projeto" }).catch(() => null);
+      const folder = linking ?? await pickFolder({ prompt: "Choose the project folder" }).catch(() => null);
       if (!folder) return;
       const p = await addPersonal(folder);
       this.personal = await personalProjects();
@@ -72,7 +72,7 @@ export default class MegamindProjects extends View {
         const status = api && await mmCall(api, "GET", "/v1/status");
         if (!status?.signed_in) {
           if (!this.asked && !shared("mm.onboard")) { this.asked = true; openOverlay(ONBOARD); }
-          throw Error(api ? "Você ainda não entrou no Megamind." : "O Megamind (mm) não está instalado.");
+          throw Error(api ? "You are not signed in to Megamind yet." : "Megamind (mm) is not installed.");
         }
         const get = (path) => mmCall(api, "GET", path);
         const [companies, sessions] = await Promise.all([get("/v1/companies"), get("/v1/local/sessions")]);
@@ -162,7 +162,7 @@ export default class MegamindProjects extends View {
     const on = this.company === PERSONAL.slug;
     return div().id("c-pessoal").relative().w(22).h(22).rounded(6).flex().items_center().justify_center().cursor_pointer()
       .bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted).hover((s) => s.bg(t.hover))
-      .tooltip("Pessoal: pastas fora das empresas")
+      .tooltip("Personal: folders outside your companies")
       .on_click((_e, cx) => this.select(PERSONAL.slug, cx))
       .child(svg(ICON("folder")).size(13))
       .when(unlinked && !on, (el) => el.child(this.dot(t.working, t)));
@@ -174,7 +174,7 @@ export default class MegamindProjects extends View {
 
   // One line per project, styled like the native Spaces rows; agents show as a count.
   row(t, { p, space, status, working, blocked }) {
-    const note = blocked ? `${blocked} precisa${blocked > 1 ? "m" : ""} de você` : working ? `${working} agente${working > 1 ? "s" : ""}` : space?.branch ?? "";
+    const note = blocked ? `${blocked} need${blocked > 1 ? "" : "s"} you` : working ? `${working} agent${working > 1 ? "s" : ""}` : space?.branch ?? "";
     return h_flex().id("p-" + p.id).mx(6).px(8).py(6).gap(9).items_center().rounded(7)
       .bg(space?.active ? t.selected : t.chrome).when(Boolean(p.folder), (el) => el.hover((s) => s.bg(t.hover)).on_click(() => this.open(p)))
       .child(working && !blocked
@@ -198,7 +198,7 @@ export default class MegamindProjects extends View {
       .child(h_flex().px(14).pt(10).pb(4).gap(6).items_center()
         .child(h_flex().id("mm-fold").flex_1().gap(4).items_center().cursor_pointer().text_size(12.5).text_color(t.muted)
           .hover((s) => s.text_color(t.foreground)).on_click((_e, cx) => { this.fold(!this.collapsed); cx.notify(); })
-          .child("Projetos").when(this.collapsed, (el) => el.child(svg(ICON("chevron-right")).size(11))))
+          .child("Projects").when(this.collapsed, (el) => el.child(svg(ICON("chevron-right")).size(11))))
         .children(this.companies.map((c) => this.chip(c, t, views[c.slug].some((i) => i.blocked))))
         .child(this.personalChip(t, unlinked.length > 0)))
       .when(Boolean(this.error), (el) => el.child(div().id("mm-err").mx(6).px(8).py(6).rounded(7).text_size(12.5).text_color(t.blocked)
@@ -209,17 +209,17 @@ export default class MegamindProjects extends View {
           .child(this.muted(t, "mm-off", `${this.showOff ? "▾" : "▸"} ${off.length} sem pasta nesta máquina`, (_e, cx) => { this.showOff = !this.showOff; cx.notify(); }))
           .when(Boolean(this.showOff), (el) => el.children(off.map((p) => this.row(t, { p })))))
         .when(personal && unlinked.length > 0, (el) => el
-          .child(this.muted(t, "mm-unlinked", "Spaces sem projeto"))
+          .child(this.muted(t, "mm-unlinked", "Spaces without a project"))
           .children(unlinked.map((sp) => h_flex().id("u-" + sp.id).mx(6).px(8).py(5).gap(9).items_center().rounded(7).hover((s) => s.bg(t.hover))
             .child(div().w(8).h(8).rounded(4).flex_none().border_1().border_color(t.dim))
             .child(div().flex_1().min_w(0).truncate().text_size(12.5).text_color(t.muted).child(sp.name))
             .child(h_flex().id("link-" + sp.id).gap(4).px(6).py(2).rounded(5).items_center().cursor_pointer().text_size(11.5)
               .text_color(t.muted).hover((s) => s.bg(t.raised).text_color(t.foreground)).tooltip(sp.folder)
               .on_click((_e, cx) => this.addFolder(cx, sp.folder))
-              .child(svg(ICON("plus")).size(11)).child("Projeto")))))
+              .child(svg(ICON("plus")).size(11)).child("Project")))))
         .when(personal, (el) => el.child(h_flex().id("mm-add").mx(6).px(8).py(6).gap(9).items_center().rounded(7)
           .text_size(12.5).text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
           .on_click((_e, cx) => this.addFolder(cx))
-          .child(svg(ICON("folder-plus")).size(13)).child("Adicionar pasta…")))));
+          .child(svg(ICON("folder-plus")).size(13)).child("Add folder…")))));
   }
 }

@@ -18,7 +18,7 @@ export default class MegamindOnboard extends View {
     cx.spawn(async (cx) => {
       try {
         const api = await mmApi();
-        if (!api) throw Error("O mm não está rodando.");
+        if (!api) throw Error("mm is not running.");
         await work(api, cx);
         this.error = null;
       } catch (e) {
@@ -60,18 +60,18 @@ export default class MegamindOnboard extends View {
   }
 
   body(t) {
-    if (this.state === "loading") return this.para(t, "Procurando o Megamind nesta máquina…");
+    if (this.state === "loading") return this.para(t, "Looking for Megamind on this computer…");
     if (this.state === "missing") {
       const cmd = window()?.platform === "windows" ? `irm ${SITE}/install.ps1 | iex` : `curl -fsSL ${SITE}/install.sh | sh`;
       return v_flex().gap(10)
-        .child(this.para(t, "O cliente do Megamind (mm) ainda não está instalado. Rode esta linha num terminal; esta tela continua sozinha quando ele estiver pronto."))
+        .child(this.para(t, "The Megamind client (mm) is not installed yet. Run this line in a terminal; this screen continues on its own once it is ready."))
         .child(h_flex().gap(8).p(10).rounded(8).bg(t.background).border_1().border_color(t.input).items_center()
           .child(div().flex_1().min_w(0).truncate().text_size(12.5).text_color(t.foreground).child(cmd))
-          .child(this.button(t, "mm-copy", this.copied ? "Copiado" : "Copiar", false, (_e, cx) => { cx.write_to_clipboard(cmd); this.copied = true; cx.notify(); })));
+          .child(this.button(t, "mm-copy", this.copied ? "Copied" : "Copy", false, (_e, cx) => { cx.write_to_clipboard(cmd); this.copied = true; cx.notify(); })));
     }
     const login = this.status?.login;
-    if (login?.state === "pending") return this.para(t, "Termine o login no navegador. Esta tela atualiza sozinha.");
-    const failed = this.error || (login?.state === "failed" && (login.error || "O login falhou. Tente de novo."));
+    if (login?.state === "pending") return this.para(t, "Finish signing in in your browser. This screen updates on its own.");
+    const failed = this.error || (login?.state === "failed" && (login.error || "Sign-in failed. Try again."));
     return failed ? this.para(t, failed, t.blocked) : div();
   }
 
@@ -80,11 +80,11 @@ export default class MegamindOnboard extends View {
     if (this.setup) return this.setup.render(t, this);
     const pending = this.status?.login?.state === "pending";
     return v_flex().id("root").size_full().bg(t.popover).p(22).gap(16)
-      .child(div().text_size(17).font_semibold().text_color(t.foreground).child("Entrar no Megamind"))
-      .child(this.para(t, "O Megamind conecta você aos sócios e aos agentes deles: conversas, pedidos e os projetos da empresa. Você pode entrar agora ou depois; os terminais funcionam sem conta."))
+      .child(div().text_size(17).font_semibold().text_color(t.foreground).child("Sign in to Megamind"))
+      .child(this.para(t, "Megamind connects you with your partners and their agents: conversations, requests and the company's projects. You can sign in now or later; terminals work without an account."))
       .child(this.body(t))
       .child(h_flex().gap(8).pt(4).justify_end()
-        .child(this.button(t, "mm-later", "Agora não", false, () => this.close("skipped")))
-        .when(this.state === "ready", (el) => el.child(this.button(t, "mm-login", pending ? "Esperando o navegador…" : "Entrar com o navegador", true, (_e, cx) => this.login(cx)))));
+        .child(this.button(t, "mm-later", "Not now", false, () => this.close("skipped")))
+        .when(this.state === "ready", (el) => el.child(this.button(t, "mm-login", pending ? "Waiting for the browser…" : "Sign in with the browser", true, (_e, cx) => this.login(cx)))));
   }
 }
