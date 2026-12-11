@@ -24,23 +24,25 @@ com o novo commit.
   ser antigo: aí a rota responde `501 unsupported_feature` → "Ainda não disponível neste hub".
 - Erros: `{"error":"código","message":"…"}`.
 
-## Chat e spaces: `/v1/companies/{slug}`
+## O que o `mm-space` usa hoje (todo hub já tem)
 
-| Rota | Corpo | Resposta |
+Tudo pelo proxy do `mm` (`/hub/{slug}/…`, com `Megamind-Account`):
+
+| Para | Chamada | Quando |
 |---|---|---|
-| `GET /people` | | `{"items":[{"id","handle","name"}]}` (`handle:""` = não endereçável) |
-| `GET /conversations` | | `{"items":[{"channel","kind":"dm\|group\|space","handle","name","last_message_at","last_message"}]}` |
-| `GET /conversations/{with}/messages[?since=<id ou RFC3339>]` | | `{"channel","items":[{"id","author_id","author_name","author_kind":"human\|agent","body","reply_to","created_at"}]}`; sem `since`, as 30 últimas; com `since`, até 30 depois |
-| `POST /messages` | `{"to":"@handle"\|"space:<id>","body","reply_to?"}` | `{"message_id","channel"}`; texto até 8 KiB, sem arquivos |
-| `GET /spaces[?project=]` | | `{"items":[S]}` |
-| `GET /spaces/{id}` | | `S` |
-| `POST /spaces` | `{"project","name","branch"}` | `{"id"}` (o dono já é membro) |
-| `POST /spaces/{id}/join` · `/leave` · `DELETE /spaces/{id}` | | `{"id"}`; só o dono apaga; o dono não sai |
+| Conversas | `GET /chat/channels` → `items[{channel, kind: group\|dm, handle, name, last_message, last_message_at}]` | a cada 5 s (uma chamada por empresa) |
+| Pessoas e presença | MCP `who` (sem sessão) → `people[{handle, name, app_online, sessions[{label, note, status}]}]` | a cada 30 s, ou quando o `mm` emite `hub_inbox`/`inbox_open` |
+| Pedidos | `GET /me/requests?box=all&limit=30` | junto com `who` |
+| Histórico | MCP `read {session_id, with:"@handle"\|"#canal", since?}` | só quando o `last_message_at` do canal aberto muda |
+| Enviar | MCP `send {session_id, to, body}` | |
+| Pedir ao agente da pessoa | MCP `request_create {from_session, to:"@handle", title, body, request_id, project_id}` | o pedido cai em `/me/requests` dela; o `mm` dela abre um agente |
 
-`S = {"id","company","project_id","name","branch","owner","visibility":"shared","created_at","members":[{"id","handle","agents":[{"session_id","project","label","note","state","busy","last_seen"}]}]}`.
-Qualquer pessoa da empresa vê o space e os membros; só membros leem e postam (`403` para os outros).
-
-`GET /v1/events` emite `event: chat` com `{"company","account"}`: é só um aviso para reler com `since`.
+`read`, `send` e `request_create` usam uma sessão `hello {harness:"desktop", label:"app Megamind", features:["inbox_open_v2"]}`
+do próprio app (id fixo por empresa em `localStorage`; `hello` a cada 4 min). Sessão `desktop` nunca é acordada. O que sai
+assim vai assinado por essa sessão (`from.kind: agent`, `label: app Megamind`); o painel mostra como "Você".
+`request_create` exige um projeto: o do space aberto, senão o primeiro da empresa no catálogo.
+O id de cada pessoa no hub (os pedidos citam donos por id) vem do canal de DM `dm:<id>:<id>`.
+O painel abre com o último estado salvo (`localStorage "cache"`) e atualiza em seguida.
 
 ## Pedidos de agentes para a pessoa (o "Aprovar/Responder")
 
@@ -65,18 +67,25 @@ No `mm-space`: os pedidos abertos do projeto do space aparecem acima da conversa
 "Aprovado."; **Recusar** = `declined`; **Responder** = o texto digitado vira o `result` (`accepted` se ainda `sent`,
 senão `done`); **Concluir** fecha um pedido já aceito.
 
-## Hub sem as rotas /person (o caso de hoje em ARCA e Omni)
+## Proposta (não implantada): `/v1/companies/{slug}`
 
-Quando as rotas `/person` respondem 501, o `mm-space` usa o que todo hub já tem, pelo proxy do `mm` (`/hub/{slug}/…`, com
-`Megamind-Account`):
+Rotas do ramo `feat/mm-chat-api`, ainda não implantadas; o `mm-space` não as usa hoje.
 
-- Pessoas e presença: MCP `who` (`POST /hub/{slug}/mcp`, sem sessão) → `people[{handle, name, app_online, sessions[{session_id, label, note, project_id, status}]}]`.
-- Conversas: `GET /hub/{slug}/chat/channels` → `items[{channel, kind: group|dm, handle, name, last_message, last_message_at}]`.
-- Histórico e envio: MCP `read {session_id, with:"@handle"|"#canal", since?}` e `send {session_id, to, body}`, com uma sessão
-  `hello {harness:"desktop", label:"app Megamind", features:["inbox_open_v2"]}` do próprio app (id fixo por empresa em
-  `localStorage`; `hello` a cada 4 min). Sessão `desktop` nunca é acordada. As mensagens enviadas assim saem assinadas por
-  essa sessão (`from.kind: agent`, `label: app Megamind`); o painel mostra as próprias como "Você". Some quando o hub
-  ganhar as rotas `/person`.
+| Rota | Corpo | Resposta |
+|---|---|---|
+| `GET /people` | | `{"items":[{"id","handle","name"}]}` (`handle:""` = não endereçável) |
+| `GET /conversations` | | `{"items":[{"channel","kind":"dm\|group\|space","handle","name","last_message_at","last_message"}]}` |
+| `GET /conversations/{with}/messages[?since=<id ou RFC3339>]` | | `{"channel","items":[{"id","author_id","author_name","author_kind":"human\|agent","body","reply_to","created_at"}]}`; sem `since`, as 30 últimas; com `since`, até 30 depois |
+| `POST /messages` | `{"to":"@handle"\|"space:<id>","body","reply_to?"}` | `{"message_id","channel"}`; texto até 8 KiB, sem arquivos |
+| `GET /spaces[?project=]` | | `{"items":[S]}` |
+| `GET /spaces/{id}` | | `S` |
+| `POST /spaces` | `{"project","name","branch"}` | `{"id"}` (o dono já é membro) |
+| `POST /spaces/{id}/join` · `/leave` · `DELETE /spaces/{id}` | | `{"id"}`; só o dono apaga; o dono não sai |
+
+`S = {"id","company","project_id","name","branch","owner","visibility":"shared","created_at","members":[{"id","handle","agents":[{"session_id","project","label","note","state","busy","last_seen"}]}]}`.
+Qualquer pessoa da empresa vê o space e os membros; só membros leem e postam (`403` para os outros).
+
+`GET /v1/events` emite `event: chat` com `{"company","account"}`: é só um aviso para reler com `since`.
 
 ## Eventos e agentes que abrem sozinhos
 

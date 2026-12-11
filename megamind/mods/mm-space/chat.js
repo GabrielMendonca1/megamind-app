@@ -59,6 +59,7 @@ export class Hub {
           full && this.hub(c.slug, "/me/requests?box=all&limit=30"), !d.handle && this.hello(d)]);
         d.convs = ch.items ?? [];
         if (asks) d.asks = asks.items ?? [];
+        if (who) d.myName = who.people.find((p) => p.handle === d.handle)?.name;
         if (who) d.people = who.people.filter((p) => p.handle && p.handle !== d.handle).map((p) => ({ handle: p.handle, name: p.name || p.handle, online: p.app_online,
           agents: p.sessions.filter((a) => a.status !== "closed").map((a) => ({ label: a.note || a.label, state: a.status })) }));
         // People's hub ids (asks name owners by id) come from their DM channel "dm:<id>:<id>".
@@ -72,7 +73,7 @@ export class Hub {
     save("seen", this.seen);
   }
 
-  // o = { slug, kind: "group" | "dm" | "own", title, with?: "@handle" | "#channel", person? }
+  // o = { slug, kind: "group" | "dm" | "own", title, with?: "@handle" | "#channel", person?, ask?, project? }
   show(cx, o) {
     Object.assign(this, { open: o, messages: [], reply: null, error: "" });
     cx.spawn(async (cx) => { try { await this.read(); } catch (e) { this.error = e.message; } cx.notify(); });
@@ -90,7 +91,7 @@ export class Hub {
     const name = (h) => d.people.find((p) => p.handle === h)?.name || h || "";
     const add = r.items.filter((m) => m.body !== undefined && !prior.some((x) => x.id === m.id)).map((m) => {
       const mine = m.from?.session_id === d.sid, agent = !mine && m.from?.kind === "agent";
-      return { id: m.id, created_at: m.created_at, agent, body: m.body_placeholder ? "📎 arquivo" : m.body,
+      return { id: m.id, created_at: m.created_at, agent, body: m.body_placeholder ? "Anexo" : m.body,
         who: mine ? "Você" : name(m.from?.handle) + (agent && m.from.label ? " · " + m.from.label : "") };
     });
     this.messages = prior.concat(add).slice(-300);
@@ -115,6 +116,13 @@ export class Hub {
     const o = this.open, r = this.reply, body = text.trim(), d = this.company(o?.slug);
     if (!body || !d) return;
     if (r) return this.answer(cx, r.slug, r.ask, r.ask.status === "sent" ? "accepted" : "done", body, done);
-    if (o.with) this.act(cx, async () => { await this.mcp(d.slug, "send", { session_id: await this.hello(d), to: o.with, body }); done(); });
+    // "Pedir ao agente dele": a request to the person (request_create), tracked with status in their inbox.
+    if (o.with) this.act(cx, async () => {
+      const sid = await this.hello(d);
+      if (o.ask) await this.mcp(d.slug, "request_create", { from_session: sid, to: o.with, title: body.split("\n")[0].slice(0, 120), body,
+        request_id: randomUUID(), project_id: o.project || this.cat?.projects?.[d.slug]?.[0]?.id });
+      else await this.mcp(d.slug, "send", { session_id: sid, to: o.with, body });
+      done();
+    });
   }
 }

@@ -6,7 +6,7 @@ const norm = (p) => (p || "").replace(/\\/g, "/").replace(/\/+$/, "");
 const inside = (dir, root) => Boolean(root) && (norm(dir) + "/").startsWith(norm(root) + "/");
 
 // Spaces made by mm-new-space are recorded in shared "mm.spaces" (by folder); others match by folder.
-function projectOf(space, slug) {
+export function projectOf(space, slug) {
   const m = shared("mm.spaces")?.[norm(space.folder)];
   if (m) return m.company === slug && m.project;
   return (shared("mm.catalog")?.projects?.[slug] ?? []).find((p) => inside(space.folder, p.folder))?.id;
