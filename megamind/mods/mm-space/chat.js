@@ -44,7 +44,8 @@ export class Hub {
         const [convs, people, asks] = await Promise.all([this.call(c.slug, "/conversations"), full && this.call(c.slug, "/people"),
           full && this.api("/hub/" + esc(c.slug) + "/me/requests?box=all&limit=30")]);
         d.convs = convs.items;
-        if (people) [d.people, d.myName] = [people.items.filter((p) => p.id !== d.me && p.handle), people.items.find((p) => p.id === d.me)?.name];
+        const me = people && people.items.find((p) => p.id === d.me);
+        if (people) [d.people, d.mine] = [people.items.filter((p) => p.id !== d.me && p.handle), [me?.name, me?.handle].filter(Boolean)];
         if (asks) d.asks = asks.items;
       } catch (e) { d.error = e.message; }
       return d;

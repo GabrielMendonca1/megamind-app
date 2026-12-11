@@ -97,7 +97,7 @@ export default class MegamindChat extends View {
   }
 
   preview(d, c) {
-    const m = c?.last_message, who = m?.author_name && (m.author_name === d.myName ? "You" : m.author_name);
+    const m = c?.last_message, who = m?.author_name && (d.mine?.includes(m.author_name) ? "You" : m.author_name);
     return m ? (who ? who + ": " : "") + (m.body_placeholder ? "Attachment" : m.body) : "";
   }
 
