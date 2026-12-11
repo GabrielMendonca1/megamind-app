@@ -1,6 +1,7 @@
 import { View, div, image, svg } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
-import { run, spaces, agents, theme, shared, setShared, openOverlay } from "herdr";
+import { v_flex, h_flex, Input } from "gpui-base";
+import { run, spaces, agents, theme, shared, openOverlay } from "herdr";
+import { Chat } from "./chat.js";
 import { norm, projectOf } from "./spaces.js";
 
 // Right panel: the shown space, who is working in it, and its conversation.
@@ -22,7 +23,7 @@ export function newSpace(props) {
 
 export default class MegamindSpace extends View {
   init(_props, cx) {
-    cx.timer.every(30000, (cx) => cx.notify()); // "há X min"
+    cx.timer.every(5000, cx => this.chat?.refresh(cx));
   }
 
   status(t, s) {
@@ -42,10 +43,50 @@ export default class MegamindSpace extends View {
     return s?.note || a.pane_name || a.tab_name || a.title || "sessão";
   }
 
-  toggleShared(space, info) {
-    const meta = { ...(shared("mm.spaces") ?? {}) };
-    meta[norm(space.folder)] = { company: info.company.slug, project: info.project.id, shared: !info.shared, name: space.name };
-    setShared("mm.spaces", meta);
+  choose(cx, selection) {
+    const c = this.chat;
+    c.dispose();
+    this.chat = new Chat(c.space, c.info, c.email, c.meta, selection);
+    this.chat.refresh(cx); cx.notify();
+  }
+
+  button(t, id, title, action, primary = false) {
+    return div().id(id).px(7).py(3).rounded(5).cursor_pointer().bg(primary ? t.selected : t.raised)
+      .hover(s => s.bg(t.hover)).text_size(12).child(title).on_click((_, cx) => action(cx));
+  }
+
+  person(t, name, self) {
+    const initials = name.trim().split(/\s+/).map(s => s[0]).slice(0, 2).join("").toUpperCase();
+    return h_flex().mx(8).px(8).h(29).gap(10).items_center()
+      .child(div().size(20).rounded(10).flex_none().bg(t.raised).flex().items_center().justify_center().text_size(9).font_semibold().child(initials))
+      .child(div().flex_1().truncate().child(name)).when(self, el => el.child(div().text_color(t.dim).child("você")));
+  }
+
+  picker(t, c) {
+    const pick = (id, name, selection) => this.button(t, id, name, cx => this.choose(cx, selection));
+    return v_flex().id("mm-picker").max_h(190).mx(12).gap(3).overflow_y_scrollbar()
+      .child(pick("here", "Neste space", {}))
+      .children(c.rooms.filter(r => r.id !== c.meta?.hub?.id).map(r => pick("room-" + r.id, r.name + " · " + r.branch, { room: r.id })))
+      .children(c.dms.map(d => pick("dm-" + d.channel, "@" + d.handle + " · " + d.name, { dm: "@" + d.handle })))
+      .children(c.people.filter(p => p.handle && !c.dms.some(d => d.handle === p.handle)).map(p => pick("p-" + p.id, "@" + p.handle, { dm: "@" + p.handle })));
+  }
+
+  message(t, c, m) {
+    const agent = m.author_kind === "agent", who = m.author_name || (agent ? "Agente" : "Pessoa");
+    // v1 delivers chat text, not executable approval requests. Approval is a
+    // human reply to this message; it never runs a command on the machine.
+    const approval = agent && (m.requires_approval || /(?:preciso de aprovaç[ãa]o|pode aprovar|aprova[rs]?\?|approval (?:needed|required)|please approve)/i.test(m.body));
+    const answered = c.messages.some(x => x.reply_to === m.id && x.author_id === c.info.company.user);
+    const time = new Date(m.created_at);
+    return h_flex().gap(7).items_start().flex_none().py(4)
+      .child(div().size(20).rounded(agent ? 5 : 10).bg(t.raised).flex_none().flex().justify_center().items_center().text_size(10).child(agent ? "π" : who.slice(0, 1).toUpperCase()))
+      .child(v_flex().flex_1().min_w(0).gap(3)
+        .child(h_flex().items_center().gap(6).child(div().truncate().font_semibold().child(who))
+          .child(div().text_size(11).text_color(t.dim).child(isNaN(time.getTime()) ? "" : [time.getHours(), time.getMinutes()].map(n => String(n).padStart(2, "0")).join(":"))))
+        .child(div().child(m.body))
+        .when(approval && !answered, el => el.child(h_flex().gap(6)
+          .child(this.button(t, "approve-" + m.id, "Aprovar", cx => c.send(cx, m), true))
+          .child(this.button(t, "reply-" + m.id, "Responder", cx => { c.reply = m; c.input.focus(); cx.notify(); })))));
   }
 
   section(t, title, count, action) {
@@ -68,30 +109,55 @@ export default class MegamindSpace extends View {
     const avatar = info && cat?.avatar?.[info.company.slug];
     const where = info ? (info.company.name || info.company.slug) + " · " + (info.project.title || info.project.id) : "Sem projeto";
 
+    const meta = shared("mm.spaces")?.[norm(space?.folder)];
+    const key = JSON.stringify([space?.id, space?.name, space?.branch, info?.company.slug, info?.company.user, info?.project.id, cat?.email, meta]);
+    if (this.key !== key) {
+      this.key = key;
+      const previous = this.chat; this.chat = null;
+      cx.spawn(async cx => {
+        previous?.dispose();
+        if (this.key !== key) return;
+        this.chat = new Chat(space, info, cat?.email, meta);
+        this.chat.refresh(cx); cx.notify();
+      });
+    }
+    if (!this.chat) return div().size_full().bg(t.chrome);
+    const c = this.chat, room = c.room;
+    const members = room?.members ?? [];
+    const isOwner = room && room.owner === info.company.user;
+    const localAgents = !c.selection.room && (!room || c.joined);
+    const membership = room ? (c.joined ? isOwner ? "Compartilhado" : "Sair" : "Entrar") : c.hasSpaces ? "Publicar" : info?.shared ? "Compartilhado" : "Só eu";
+    const toggle = cx => {
+      if (room && isOwner) { c.confirm = !c.confirm; cx.notify(); }
+      else if (room) c.membership(cx, c.joined ? "leave" : "join");
+      else if (c.hasSpaces && !c.meta?.hub && !c.selection.room) c.publish(cx);
+      else if (c.client && !c.meta?.hub) c.save({ shared: !info.shared });
+    };
     return v_flex().id("mm-space").size_full().bg(t.chrome).text_color(t.foreground).text_size(13)
       // Header, level with the tab bar.
       .child(h_flex().h(46).flex_none().pl(12).pr(8).gap(9).items_center()
         .when(Boolean(avatar), (el) => el.child(image(avatar).size(16).rounded(4).flex_none()))
         .when(!avatar, (el) => el.child(svg(ICON("layers")).size(15).flex_none().text_color(t.muted)))
-        .child(div().flex_none().max_w(140).truncate().font_semibold().child(space?.name ?? "—"))
+        .child(div().flex_none().max_w(140).truncate().font_semibold().child(room?.name ?? space?.name ?? "—"))
         .child(div().flex_1().min_w(0).truncate().text_size(12.5).text_color(t.muted).child(where))
         .child(div().id("mm-space-x").p(4).rounded(5).cursor_pointer().hover((s) => s.bg(t.hover))
           .on_click(() => run("layout.hide", { id: "space-side" }))
           .child(svg(ICON("panel-right")).size(15).text_color(t.muted))))
       .child(h_flex().pl(37).pr(12).gap(6).items_center().text_size(12).text_color(t.muted)
-        .when(Boolean(space?.branch), (el) => el.child(svg(ICON("git-branch")).size(12).text_color(t.muted)).child(div().truncate().child(space.branch)))
+        .when(Boolean(room?.branch || space?.branch), (el) => el.child(svg(ICON("git-branch")).size(12).text_color(t.muted)).child(div().truncate().child(room?.branch || space.branch)))
         .child(div().flex_1())
-        .when(Boolean(info), (el) => el.child(div().id("mm-vis").px(7).py(2).rounded(5).cursor_pointer()
-          .bg(info.shared ? t.selected : t.chrome).border(1).border_color(t.border).hover((s) => s.bg(t.hover))
-          .on_click(() => this.toggleShared(space, info))
-          .child(info.shared ? "Compartilhado" : "Só eu"))))
-      // Who is in the space.
-      .child(this.section(t, "No space", 1, () => newSpace(info ? { company: info.company.slug, project: info.project.id } : {})))
-      .child(h_flex().mx(8).px(8).h(29).gap(10).items_center()
-        .child(div().size(20).rounded(10).flex_none().bg(t.raised).flex().items_center().justify_center().text_size(8.5).font_semibold()
-          .child(me.slice(0, 2).toUpperCase()))
-        .child(div().flex_1().truncate().child(me))
-        .child(div().text_size(12).text_color(t.muted).child("você")))
+        .when(Boolean(info), el => el.child(this.button(t, "mm-vis", membership, toggle, Boolean(room)))))
+      .when(c.confirm, el => el.child(h_flex().mx(12).gap(6).items_center().child("Excluir do hub?")
+        .child(this.button(t, "yes", "Excluir", cx => c.membership(cx, "delete")))
+        .child(this.button(t, "no", "Cancelar", cx => { c.confirm = false; cx.notify(); }))))
+      .child(this.section(t, "No space", room ? members.length : 1, () => newSpace(info ? { company: info.company.slug, project: info.project.id } : {})))
+      .child(v_flex().id("mm-roster").max_h(200).overflow_y_scrollbar()
+      .children(members.filter(p => !localAgents || p.id !== info.company.user).map(p => v_flex()
+        .child(this.person(t, c.people.find(x => x.id === p.id)?.name || p.handle || "Pessoa", p.id === info.company.user))
+        .children(p.agents.map(a => h_flex().pl(50).pr(14).h(25).gap(6).items_center().child("π")
+          .child(div().flex_1().truncate().child(a.note || a.label || "Agente"))
+          .child(div().text_color(t.dim).text_size(11).child(ago(Date.parse(a.last_seen)))).child(this.status(t, a.state))))))
+      .when(localAgents, el => el.child(this.person(t, me, true))
       .children(mine.map((a) => h_flex().id("ag-" + a.address).mx(8).pl(38).pr(8).h(26).gap(9).items_center().rounded(6).cursor_pointer()
         .bg(a.focused ? t.selected : t.chrome).hover((s) => s.bg(t.hover))
         .on_click(() => run("agent.focus", { terminal: a.address }))
@@ -100,18 +166,18 @@ export default class MegamindSpace extends View {
         .child(div().text_size(12).text_color(t.muted).child(ago(a.since)))
         .child(this.status(t, a.status))))
       .when(mine.length === 0, (el) => el.child(div().pl(54).pr(12).py(2).text_size(12).text_color(t.dim).child("Nenhum agente neste space.")))
-      .when(Boolean(info?.shared), (el) => el.child(div().pl(54).pr(12).pt(6).text_size(12).text_color(t.dim)
-        .child("Quem entrar neste space aparece aqui.")))
-      // Conversation.
+      ))
       .child(div().mt(10).h(1).flex_none().bg(t.border))
-      .child(this.section(t, "Conversa"))
-      .child(v_flex().flex_1().min_h(0).px(16).justify_end().pb(4)
-        .child(div().text_size(12.5).text_color(t.dim).child(
-          !info ? "Este space não é de um projeto do Megamind."
-            : info.shared ? "A conversa do space aparece aqui assim que o chat do Megamind for ligado."
-            : "Space só seu. Torne-o compartilhado para conversar com a equipe.")))
-      .child(h_flex().m(8).h(34).flex_none().px(10).rounded(8).bg(t.raised).items_center().text_color(t.dim).text_size(12.5)
-        .child(div().flex_1().truncate().child("Mensagem para " + (space?.name ?? "o space")))
-        .child("⏎"));
+      .child(h_flex().pr(12).items_center().child(this.section(t, "Conversa")).child(div().flex_1())
+        .when(c.rooms.length > 0 || c.people.length > 0, el => el.child(this.button(t, "mm-choose", c.selection.dm || "Conversas ▾", cx => { c.picking = !c.picking; cx.notify(); }))))
+      .when(c.picking, el => el.child(this.picker(t, c)))
+      .child(v_flex().id("mm-messages").flex_1().min_h(0).px(14).overflow_y_scrollbar().track_scroll(c.scroll)
+        .children(c.messages.map(m => this.message(t, c, m)))
+        .when(!c.messages.length, el => el.child(div().py(8).text_size(12.5).text_color(t.dim).child(info ? c.hint : "Este space não é de um projeto do Megamind."))))
+      .when(Boolean(c.error), el => el.child(div().px(14).text_color(t.blocked).child(c.error)))
+      .when(Boolean(c.reply), el => el.child(this.button(t, "cancel-reply", "Resposta a " + c.reply.author_name + " · cancelar", cx => { c.reply = null; cx.notify(); })))
+      .when(Boolean(c.target), el => el.child(h_flex().m(8).h(34).flex_none().px(9).gap(6).rounded(8).bg(t.raised).items_center()
+        .child(Input.new(c.input).flex_1().min_w(0).text_color(t.foreground))
+        .child(this.button(t, "mm-send", c.busy ? "…" : "Enviar ↵", cx => c.send(cx)))));
   }
 }
