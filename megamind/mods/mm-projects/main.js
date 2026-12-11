@@ -1,6 +1,6 @@
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { run, spaces, agents, panes, theme, checking, shared, openOverlay, exec, appHome, readTextFile } from "herdr";
+import { run, spaces, agents, panes, theme, checking, shared, setShared, openOverlay, exec, appHome, readTextFile } from "herdr";
 import { mmApi, mmCall } from "./mm.js";
 
 // Megamind sidebar: company icons on top, then projects with their sessions.
@@ -62,6 +62,10 @@ export default class MegamindProjects extends View {
         for (const c of this.companies) this.projects[c.slug] = await get(api, "/v1/companies/" + c.slug + "/projects");
         this.sessions = (await get(api, "/v1/local/sessions")).items ?? [];
         await this.avatars();
+        // mm-space and mm-new-space read the catalog from here instead of asking mm again.
+        const cat = { companies: this.companies, projects: this.projects, avatar: this.avatar, sessions: this.sessions, email: status.account?.email ?? "", name: status.account?.name ?? "" };
+        const json = JSON.stringify(cat);
+        if (json !== this.published) { this.published = json; setShared("mm.catalog", cat); }
         this.error = null;
       } catch (e) {
         this.error = String(e?.message ?? e);

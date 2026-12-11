@@ -444,6 +444,19 @@
           "children": []
         }
       ]
+    },
+    {
+      "id": "space-side",
+      "type": "block",
+      "size": {
+        "px": 296
+      },
+      "min": 240,
+      "max": 480,
+      "window_drag": true,
+      "content": {
+        "mod": "mm-space"
+      }
     }
   ]
 }
