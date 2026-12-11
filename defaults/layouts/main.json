@@ -251,12 +251,38 @@
           "children": [
             {
               "type": "block",
-              "id": "megamind",
+              "id": "spaces",
               "size": {
                 "weight": 1
               },
               "content": {
+                "mod": "sheet-side",
+                "props": {
+                  "part": "spaces"
+                }
+              }
+            },
+            {
+              "type": "block",
+              "id": "megamind",
+              "size": {
+                "weight": 1.2
+              },
+              "content": {
                 "mod": "mm-projects"
+              }
+            },
+            {
+              "type": "block",
+              "id": "agents",
+              "size": {
+                "weight": 1
+              },
+              "content": {
+                "mod": "sheet-side",
+                "props": {
+                  "part": "agents"
+                }
               }
             }
           ]

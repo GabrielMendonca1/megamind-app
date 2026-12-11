@@ -125,7 +125,7 @@ export default class MegamindProjects extends View {
     const [bg, fg] = PALETTE[this.companies.indexOf(c) % PALETTE.length].split(":");
     const on = c.slug === this.company;
     const name = c.name || c.slug;
-    return div().id("c-" + c.slug).relative().w(28).h(28).rounded(8).flex().items_center().justify_center()
+    return div().id("c-" + c.slug).relative().w(22).h(22).rounded(6).flex().items_center().justify_center()
       .text_size(11).font_semibold().cursor_pointer()
       .bg(this.avatar?.[c.slug] ? t.chrome : on ? bg : t.raised).text_color(on ? fg : t.muted)
       .hover((s) => s.opacity(0.85))
@@ -134,9 +134,9 @@ export default class MegamindProjects extends View {
         localStorage.setItem("company", c.slug);
         cx.notify();
       })
-      .when(Boolean(this.avatar?.[c.slug]), (el) => el.child(image(this.avatar[c.slug]).size(on ? 28 : 24).rounded(7).opacity(on ? 1 : 0.55)))
+      .when(Boolean(this.avatar?.[c.slug]), (el) => el.child(image(this.avatar[c.slug]).size(20).rounded(5).opacity(on ? 1 : 0.4)))
       .when(!this.avatar?.[c.slug], (el) => el.child(name.slice(0, 2).toUpperCase()))
-      .when(urgent, (el) => el.child(div().absolute().top(-2).right(-2).w(9).h(9).rounded(5).bg(t.blocked).border_2().border_color(t.chrome)));
+      .when(urgent, (el) => el.child(div().absolute().top(-2).right(-2).w(8).h(8).rounded(4).bg(t.blocked).border_2().border_color(t.chrome)));
   }
 
   section(t, title, right, color) {
@@ -182,48 +182,44 @@ export default class MegamindProjects extends View {
       .child(div().text_size(11.5).text_color(t.dim).child(ago(a.since)));
   }
 
+  // One line per project, styled like the native Spaces rows; agents show as a count.
+  row(t, item) {
+    const { p, mine, status } = item;
+    const space = spaces().find((s) => inside(s.folder, p.folder));
+    const working = mine.filter((a) => a.status === "working").length;
+    const blocked = mine.filter((a) => a.status === "blocked").length;
+    const note = blocked ? blocked + " precisa" + (blocked > 1 ? "m" : "") + " de você" : working ? working + (working > 1 ? " agentes" : " agente") : space?.branch ?? "";
+    return h_flex().id("p-" + p.id).mx(6).px(8).py(6).gap(9).items_center().rounded(7)
+      .bg(space?.active ? t.selected : t.chrome).hover((s) => s.bg(t.hover)).on_click(() => this.open(p))
+      .child(working && !blocked
+        ? div().w(8).h(8).flex_none().child(div().size_full().rounded(4).bg(t.working).loop("opacity", { from: 0.35, to: 1, period: 1200 }))
+        : div().w(8).h(8).rounded(4).flex_none().bg(blocked ? t.blocked : status === "done" ? t.done : space ? t.idle : t.chrome)
+            .when(!space && !status, (el) => el.border_1().border_color(t.dim)))
+      .child(div().flex_1().min_w(0).truncate().text_size(13).text_color(space || status ? t.foreground : t.muted).child(p.title || p.id))
+      .when(Boolean(note), (el) => el.child(div().max_w(120).truncate().text_size(12).text_color(blocked ? t.blocked : working ? t.working : t.dim).child(note)));
+  }
+
   render(cx) {
     const t = theme();
     const cwdOf = Object.fromEntries((panes() ?? []).map((p) => [p.pane, p.cwd]));
     const views = Object.fromEntries(this.companies.map((c) => [c.slug, this.view(c.slug, cwdOf)]));
     const items = views[this.company] ?? [];
-    const need = items.filter((i) => i.status === "blocked");
-    const rest = items.filter((i) => i.status !== "blocked");
     const off = (this.projects[this.company] ?? []).filter((p) => !p.folder);
-    const current = this.companies.find((c) => c.slug === this.company);
-    const others = this.others(cwdOf);
     return v_flex().id("root").size_full().bg(t.chrome).text_color(t.foreground)
-      .child(h_flex().id("mm-search").mx(8).mt(4).mb(6).px(10).py(6).rounded(8).bg(t.raised).items_center().cursor_pointer()
-        .hover((s) => s.bg(t.hover)).on_click(() => run("app.palette"))
-        .child(div().flex_1().text_size(13).text_color(t.muted).child("Buscar ou rodar"))
-        .child(div().text_size(12).text_color(t.dim).child("⇧⌘P")))
-      .child(h_flex().px(12).pt(2).pb(8).gap(6).items_center()
-        .children(this.companies.map((c) => this.chip(c, t, (views[c.slug] ?? []).some((i) => i.status === "blocked"))))
-        .child(div().flex_1().pl(4).truncate().text_size(13).font_semibold().child(current ? current.name || current.slug : ""))
-        .child(div().id("mm-new").w(22).h(22).rounded(6).flex().items_center().justify_center().text_color(t.muted)
-          .hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => run("space.new")).child("+")))
+      .child(h_flex().px(14).pt(10).pb(4).gap(6).items_center()
+        .child(div().flex_1().text_size(12.5).text_color(t.muted).child("Projetos"))
+        .children(this.companies.map((c) => this.chip(c, t, (views[c.slug] ?? []).some((i) => i.status === "blocked")))))
       .when(Boolean(this.error), (el) => el.child(div().id("mm-err").mx(6).px(8).py(6).rounded(7).text_size(12.5).text_color(t.blocked)
         .hover((s) => s.bg(t.hover)).on_click(() => openOverlay({ mod: "mm-onboard", kind: "dialog", width: 480, height: 340 })).child(this.error)))
       .child(v_flex().id("list").flex_1().min_h(0).overflow_y_scrollbar().pb(8)
-        .when(need.length > 0, (el) => el.child(this.section(t, "Precisa de você", String(need.length), t.blocked)).children(need.map((i) => this.projectRow(t, i, cwdOf))))
-        .child(this.section(t, "Projetos", String(rest.length)))
-        .children(rest.map((i) => this.projectRow(t, i, cwdOf)))
-        .when(others.length > 0, (el) => el
-          .child(this.section(t, "Outros", String(others.length)))
-          .children(others.map(({ sp, mine }) => v_flex()
-            .child(h_flex().id("s-" + sp.id).mx(6).px(8).py(5).gap(9).items_center().rounded(7)
-              .bg(sp.active ? t.selected : t.chrome).hover((s) => s.bg(t.hover)).on_click(() => run("space.select", { id: sp.id }))
-              .child(div().w(7).h(7).rounded(4).flex_none().bg(t[mine[0]?.status] ?? t.idle))
-              .child(div().flex_1().min_w(0).truncate().text_size(13).child(sp.name))
-              .when(Boolean(sp.branch), (el) => el.child(div().max_w(110).truncate().text_size(12).text_color(t.dim).child(sp.branch))))
-            .children(mine.slice(0, 6).map((a) => this.sessionRow(t, a, cwdOf[a.pane]))))))
+        .children(items.map((i) => this.row(t, i)))
         .when(off.length > 0, (el) => el
-          .child(div().id("mm-off").px(14).pt(10).pb(4).text_size(12).text_color(t.dim).hover((s) => s.text_color(t.muted))
+          .child(div().id("mm-off").px(14).pt(8).pb(4).text_size(12).text_color(t.dim).hover((s) => s.text_color(t.muted))
             .on_click((_e, cx) => { this.showOff = !this.showOff; cx.notify(); })
             .child((this.showOff ? "▾ " : "▸ ") + off.length + " sem pasta nesta máquina"))
           .when(this.showOff, (el) => el.children(off.map((p) =>
             h_flex().mx(6).px(8).py(4).gap(9).items_center()
-              .child(div().w(7).h(7).rounded(4).border_1().border_color(t.dim))
+              .child(div().w(8).h(8).rounded(4).border_1().border_color(t.dim))
               .child(div().flex_1().truncate().text_size(12.5).text_color(t.dim).child(p.title || p.id)))))));
   }
 }
