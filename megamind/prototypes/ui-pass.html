@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Megamind UI pass: sidebar, onboarding, new space</title>
+<style>
+  /* Herdr light theme values as the mods see them (theme()): chrome, raised, selected, dim, states. */
+  :root {
+    --chrome:#f3f3f1; --bg:#ffffff; --popover:#ffffff; --raised:#ebebe8; --selected:#e4e4e0; --hover:#ececE9;
+    --border:#e2e2de; --input:#d6d6d1; --fg:#1d1d1b; --muted:#5f5f5a; --dim:#86867f;
+    --working:#b7791f; --blocked:#d1453b; --done:#2f6fd6; --idle:#9a9a93; --accent:#2f6fd6;
+    --solid:#1d1d1b; --solid-fg:#ffffff; --me:#0f6f74;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#dcdcd7; font:13px/1.35 -apple-system, "Segoe UI", system-ui, sans-serif; color:var(--fg); }
+  h1 { font-size:15px; margin:28px 32px 4px; }
+  p.lead { margin:0 32px 20px; color:var(--muted); max-width:70ch; }
+  .board { display:flex; gap:28px; padding:0 32px 40px; align-items:flex-start; flex-wrap:wrap; }
+  .col { display:flex; flex-direction:column; gap:8px; }
+  .cap { font-size:12px; color:var(--muted); max-width:300px; }
+  .cap b { color:var(--fg); font-weight:600; }
+  svg.i { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+
+  /* Sidebar */
+  .side { width:290px; height:720px; background:var(--chrome); border-radius:10px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 1px 2px #0001, 0 8px 24px #0000000f; }
+  .head { height:30px; display:flex; align-items:center; justify-content:space-between; padding:0 16px; font-size:11.5px; font-weight:500; color:var(--dim); flex:none; }
+  .head .fold { display:flex; align-items:center; gap:4px; cursor:pointer; }
+  .head .fold:hover { color:var(--fg); }
+  .head .fold svg { width:11px; height:11px; transition:transform .18s ease-out; }
+  .head .fold.open svg { transform:rotate(90deg); }
+  .rows { padding:0 8px; display:flex; flex-direction:column; }
+  .row { height:30px; display:flex; align-items:center; gap:9px; padding:0 8px; border-radius:7px; color:var(--muted); cursor:pointer; }
+  .row:hover { background:var(--hover); }
+  .row.on { background:var(--selected); color:var(--fg); }
+  .sq { width:9px; height:9px; border-radius:3px; flex:none; }
+  .name { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tail { font-size:12px; color:var(--dim); white-space:nowrap; }
+  /* people under a space: one compact line of avatars, wraps when full */
+  .people { display:flex; align-items:flex-start; padding:0 8px 4px 13px; margin-top:-3px; }
+  .elbow { width:10px; height:9px; border-left:1px solid var(--input); border-bottom:1px solid var(--input); border-bottom-left-radius:5px; flex:none; margin-right:5px; }
+  .stack { display:flex; flex-wrap:wrap; gap:3px; }
+  .av { width:16px; height:16px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:8px; font-weight:650; color:#fff; letter-spacing:.02em; }
+  .av.agent { background:var(--raised); color:var(--muted); }
+  .av.agent svg { width:10px; height:10px; }
+  .av.more { background:transparent; color:var(--dim); width:auto; padding:0 2px; font-size:10.5px; font-weight:500; }
+  .sep { height:1px; background:var(--border); margin:6px 0; flex:none; }
+
+  /* Projects block */
+  .proj-head { display:flex; align-items:center; gap:6px; padding:8px 16px 4px; }
+  .proj-head .fold { flex:1; font-size:11.5px; font-weight:500; color:var(--dim); display:flex; align-items:center; gap:4px; cursor:pointer; }
+  .chip { width:24px; height:24px; border-radius:6px; display:flex; align-items:center; justify-content:center; position:relative; cursor:pointer; color:var(--muted); font-size:10.5px; font-weight:650; }
+  .chip:hover { background:var(--hover); }
+  .chip.on { background:var(--bg); box-shadow:0 0 0 1px var(--input), 0 1px 2px #0000000d; color:var(--fg); }
+  .chip img, .chip .logo { width:18px; height:18px; border-radius:4px; }
+  .badge { position:absolute; top:-5px; right:-6px; min-width:12px; height:12px; padding:0 2px; border-radius:6px; line-height:1; background:var(--blocked); color:#fff; font-size:8.5px; font-weight:700; display:flex; align-items:center; justify-content:center; border:2px solid var(--chrome); box-sizing:content-box; }
+  .badge.soft { background:var(--working); }
+  .prow { height:30px; display:flex; align-items:center; gap:9px; padding:0 8px; border-radius:7px; cursor:pointer; color:var(--fg); }
+  .prow:hover { background:var(--hover); }
+  .prow.quiet { color:var(--muted); }
+  .prow.quiet .st { visibility:hidden; }
+  .st { width:7px; height:7px; border-radius:50%; flex:none; background:var(--idle); }
+  .st.working { background:var(--working); animation:pulse 1.2s ease-in-out infinite; }
+  .st.blocked { background:var(--blocked); }
+  @keyframes pulse { 50% { opacity:.35; } }
+  .tag { font-size:12px; white-space:nowrap; }
+  .tag.blocked { color:var(--blocked); font-weight:550; }
+  .tag.working { color:var(--working); }
+  .group { padding:10px 16px 4px; font-size:11.5px; color:var(--dim); display:flex; align-items:center; gap:4px; cursor:pointer; }
+  .group svg { width:11px; height:11px; }
+  .link { margin-left:auto; display:flex; align-items:center; gap:4px; font-size:11.5px; color:var(--muted); padding:2px 6px; border-radius:5px; }
+  .link:hover { background:var(--raised); color:var(--fg); }
+  .add { color:var(--muted); }
+  .add:hover { color:var(--fg); }
+  .callout { margin:4px 8px; padding:10px 10px 10px 12px; border-radius:8px; background:var(--bg); border:1px solid var(--border); display:flex; flex-direction:column; gap:8px; font-size:12.5px; color:var(--muted); }
+  .callout b { color:var(--fg); font-weight:600; }
+  .btn { height:28px; padding:0 12px; border-radius:7px; display:inline-flex; align-items:center; justify-content:center; gap:6px; font-size:12.5px; font-weight:550; cursor:pointer; border:1px solid var(--input); background:var(--bg); color:var(--fg); }
+  .btn.primary { background:var(--solid); color:var(--solid-fg); border-color:var(--solid); }
+  .btn.primary:hover { opacity:.9; }
+  .callout .btn { align-self:flex-start; }
+
+  /* Dialogs */
+  .dlg { width:520px; height:460px; background:var(--popover); border-radius:12px; box-shadow:0 2px 6px #0000001a, 0 24px 48px #00000024; display:flex; flex-direction:column; padding:22px 24px 18px; gap:6px; }
+  .dlg h2 { font-size:17px; font-weight:600; margin:0; }
+  .dlg .sub { color:var(--muted); font-size:13px; margin:0 0 8px; }
+  .list { flex:1; overflow:auto; margin:0 -8px; padding:0 8px; }
+  .co { display:flex; align-items:center; gap:7px; padding:12px 0 4px; font-size:11.5px; font-weight:600; color:var(--muted); text-transform:none; }
+  .co .logo { width:16px; height:16px; border-radius:4px; }
+  .co .count { margin-left:auto; font-weight:400; color:var(--dim); }
+  .item { display:flex; align-items:center; gap:10px; padding:7px 8px; margin:0 -8px; border-radius:7px; cursor:pointer; }
+  .item:hover { background:var(--hover); }
+  .item.static { cursor:default; color:var(--dim); }
+  .item.static:hover { background:none; }
+  .box { width:16px; height:16px; border-radius:4px; border:1.5px solid var(--input); display:flex; align-items:center; justify-content:center; flex:none; color:#fff; }
+  .box.on { background:var(--solid); border-color:var(--solid); }
+  .box svg { width:11px; height:11px; stroke-width:3; }
+  .box.none { border-color:transparent; color:var(--dim); }
+  .ttl { flex:1; min-width:0; }
+  .ttl .t { font-size:13px; }
+  .ttl .p { font-size:11.5px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .act { font-size:11.5px; padding:2px 7px; border-radius:5px; background:var(--raised); color:var(--muted); white-space:nowrap; }
+  .act.clone { background:#2f6fd61a; color:var(--done); }
+  .foot { display:flex; align-items:center; gap:8px; padding-top:12px; border-top:1px solid var(--border); }
+  .foot .sum { flex:1; color:var(--muted); font-size:12.5px; }
+  label.f { display:flex; flex-direction:column; gap:6px; font-size:12.5px; color:var(--muted); }
+  .inp { height:36px; border:1px solid var(--input); border-radius:8px; display:flex; align-items:center; gap:9px; padding:0 12px; color:var(--fg); font-size:13.5px; }
+  .inp.focus { border-color:var(--accent); box-shadow:0 0 0 3px #2f6fd622; }
+  .inp .hint { margin-left:auto; font-size:12px; color:var(--dim); }
+  .seg { display:flex; gap:4px; padding:3px; background:var(--raised); border-radius:9px; }
+  .seg > div { flex:1; padding:7px 10px; border-radius:7px; cursor:pointer; }
+  .seg > div.on { background:var(--bg); box-shadow:0 1px 2px #00000014; }
+  .seg .s1 { font-size:13px; color:var(--fg); }
+  .seg .s2 { font-size:11.5px; color:var(--muted); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+  <symbol id="folder-plus" viewBox="0 0 24 24"><path d="M12 10v6M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="bot" viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M9 13v2M15 13v2"/></symbol>
+  <symbol id="branch" viewBox="0 0 24 24"><path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></symbol>
+</svg>
+
+<h1>Megamind UI pass: proposal</h1>
+<p class="lead">Operate-mode refinement, not a redesign: same Herdr look, fewer marks, and every row answers who is here and what needs you. Nothing here is built yet. Approve, change or drop each piece.</p>
+
+<div class="board">
+  <!-- 1. Sidebar, signed in -->
+  <div class="col">
+    <div class="side">
+      <div class="head" style="margin-top:8px"><span>Spaces</span><svg class="i"><use href="#plus"/></svg></div>
+      <div class="rows">
+        <div class="row on"><span class="sq" style="background:#1f8a84"></span><span class="name">megamind-app</span><span class="tail">master</span></div>
+        <div class="people"><span class="elbow"></span><div class="stack">
+          <span class="av" style="background:var(--me)" title="Gabriel RM">GR</span>
+          <span class="av" style="background:#7a5af0" title="João">JO</span>
+          <span class="av" style="background:#c0612b" title="Bernardo">CB</span>
+        </div></div>
+        <div class="row"><span class="sq" style="background:#b7791f"></span><span class="name">megamind</span><span class="tail">↑3</span></div>
+        <div class="people"><span class="elbow"></span><div class="stack">
+          <span class="av" style="background:var(--me)">GR</span>
+          <span class="av" style="background:#2f6fd6">DT</span><span class="av" style="background:#c0612b">CB</span>
+          <span class="av" style="background:#4f8a3a">DF</span><span class="av" style="background:#a0447a">VL</span>
+          <span class="av" style="background:#7a5af0">JO</span><span class="av more">+4</span>
+        </div></div>
+        <div class="row"><span class="sq" style="background:#2f6fd6"></span><span class="name">megamind-desktop</span></div>
+        <div class="row"><span class="sq" style="background:#7a5af0"></span><span class="name">milcent-agent</span><span class="tail">↑1 ↓231</span></div>
+      </div>
+      <div class="sep"></div>
+      <div class="proj-head">
+        <span class="fold open"><span>Projects</span><svg class="i" style="width:11px;height:11px;transform:rotate(90deg)"><use href="#chev"/></svg></span>
+        <span class="chip on" title="ARCA"><span class="logo" style="background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-size:9px">A</span><span class="badge">1</span></span>
+        <span class="chip" title="Omni"><span class="logo" style="background:#fff;border:1px solid var(--input);display:flex;align-items:center;justify-content:center;font-size:9px;color:#111">O</span></span>
+        <span class="chip" title="Prolitq">PR</span>
+        <span class="chip" title="Personal: folders outside your companies"><svg class="i" style="width:13px;height:13px"><use href="#folder"/></svg><span class="badge soft">1</span></span>
+      </div>
+      <div class="rows">
+        <div class="prow"><span class="st blocked"></span><span class="name">Contart</span><span class="tag blocked">needs you</span></div>
+        <div class="prow"><span class="st working"></span><span class="name">ARCA (central repo)</span><span class="tag working">2 agents</span></div>
+        <div class="prow"><span class="st"></span><span class="name">FORMAS · UFBA</span><span class="tail">main</span></div>
+        <div class="prow quiet"><span class="st"></span><span class="name">GC2</span></div>
+        <div class="prow quiet"><span class="st"></span><span class="name">Hello World</span></div>
+        <div class="prow quiet"><span class="st"></span><span class="name">Isaro</span></div>
+      </div>
+      <div class="group"><svg class="i"><use href="#chev"/></svg>6 not on this computer</div>
+      <div class="sep"></div>
+      <div class="head"><span>Agents&nbsp;&nbsp;<span style="opacity:.8">10</span></span></div>
+    </div>
+    <div class="cap"><b>Sidebar.</b> People under a space: a 16 px avatar line that wraps, agents as people too (bot avatar, later), +N when long. Company chips at full strength; the selected one is lifted, not the others faded. Badges count what needs you (red) or unlinked spaces (amber). Project rows: no hollow circles; an idle project is just muted text, a dot appears only when something runs. The disclosure uses the same chevron as the headings.</div>
+  </div>
+
+  <!-- 2. Sidebar, Personal + signed out -->
+  <div class="col">
+    <div class="side" style="height:auto;padding-bottom:12px">
+      <div class="proj-head" style="padding-top:12px">
+        <span class="fold"><span>Projects</span></span>
+        <span class="chip" title="ARCA"><span class="logo" style="background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-size:9px">A</span></span>
+        <span class="chip" title="Omni"><span class="logo" style="background:#fff;border:1px solid var(--input);display:flex;align-items:center;justify-content:center;font-size:9px;color:#111">O</span></span>
+        <span class="chip on"><svg class="i" style="width:13px;height:13px"><use href="#folder"/></svg></span>
+      </div>
+      <div class="rows">
+        <div class="prow"><span class="st"></span><span class="name">megamind-app</span><span class="tail">master</span></div>
+      </div>
+      <div class="group" style="cursor:default">Open spaces without a project</div>
+      <div class="rows">
+        <div class="prow quiet"><span class="st"></span><span class="name">megamind-desktop</span><span class="link"><svg class="i" style="width:11px;height:11px"><use href="#plus"/></svg>Save as project</span></div>
+      </div>
+      <div class="rows"><div class="prow add"><svg class="i" style="width:13px;height:13px"><use href="#folder-plus"/></svg><span class="name">Add a folder…</span></div></div>
+    </div>
+    <div class="cap"><b>Personal.</b> "+ Project" becomes "Save as project": it names the action.</div>
+
+    <div class="side" style="height:auto;padding-bottom:12px;margin-top:16px">
+      <div class="proj-head" style="padding-top:12px"><span class="fold"><span>Projects</span></span></div>
+      <div class="callout"><span><b>See your companies' projects here.</b> Sign in to Megamind; terminals keep working without an account.</span><span class="btn primary">Sign in</span></div>
+    </div>
+    <div class="cap"><b>Signed out.</b> Today a red line of text reads like an error. It becomes a short callout with the action.</div>
+  </div>
+
+  <!-- 3. Onboarding -->
+  <div class="col">
+    <div class="dlg">
+      <h2>Projects on this computer</h2>
+      <p class="sub">We found these in your companies. Check what to set up; no folder is moved.</p>
+      <div class="list">
+        <div class="co">ARCA<span class="count">4 to set up · 1 ready</span></div>
+        <div class="item"><span class="box on"><svg class="i"><use href="#check"/></svg></span><div class="ttl"><div class="t">dolar-dashboard</div><div class="p">/Users/biel/Projects/dolar futuro/dolar-dashboard</div></div><span class="act">Register folder</span></div>
+        <div class="item"><span class="box on"><svg class="i"><use href="#check"/></svg></span><div class="ttl"><div class="t">isaro-legado</div><div class="p">/Users/biel/ARCA/clientes/isaro-legado</div></div><span class="act">Register folder</span></div>
+        <div class="item"><span class="box"></span><div class="ttl"><div class="t">sunloc</div><div class="p">/Users/biel/ARCA/clientes/sunloc</div></div><span class="act clone">Clone</span></div>
+        <div class="item static"><span class="box none"><svg class="i" style="stroke:var(--done)"><use href="#check"/></svg></span><div class="ttl"><div class="t">alcance-contabilidade</div></div><span>Ready</span></div>
+        <div class="co">Omni<span class="count">1 to set up</span></div>
+        <div class="item"><span class="box on"><svg class="i"><use href="#check"/></svg></span><div class="ttl"><div class="t">omni</div><div class="p">/Users/biel/omni/omni</div></div><span class="act">Register folder</span></div>
+      </div>
+      <div class="foot"><span class="sum">3 folders to register</span><span class="btn">Not now</span><span class="btn primary">Set up 3 projects</span></div>
+    </div>
+    <div class="cap"><b>Onboarding.</b> No "Megamind / Account connected" kicker. The action is a tag at the right, not glued to the name ("dolar-dashboard · Register existing folder"). Real check marks; set-up projects get a check and "Ready" instead of a grey row. Counts per company and in the footer; the main button says what will happen, and the confirm step stays for clones.</div>
+  </div>
+
+  <!-- 4. New space -->
+  <div class="col">
+    <div class="dlg" style="width:500px;height:500px;gap:14px">
+      <div><h2>New space</h2><p class="sub" style="margin:4px 0 0">A place to work inside a project.</p></div>
+      <label class="f">Name<div class="inp focus">checkout-novo</div></label>
+      <label class="f">Project<div class="inp"><span class="logo" style="width:16px;height:16px;border-radius:4px;background:#111"></span>alcance-contabilidade<span class="hint">ARCA</span><svg class="i" style="width:12px;height:12px;transform:rotate(90deg);color:var(--dim)"><use href="#chev"/></svg></div></label>
+      <label class="f">Branch<div class="inp"><svg class="i" style="width:13px;height:13px;color:var(--muted)"><use href="#branch"/></svg>main<span class="hint">opens the project folder</span></div></label>
+      <label class="f">Who sees it<div class="seg"><div class="on"><div class="s1">Shared</div><div class="s2">ARCA sees who is in it and can join</div></div><div><div class="s1">Only me</div><div class="s2">Stays on this computer</div></div></div></label>
+      <div style="flex:1"></div>
+      <div class="foot" style="border:0;padding:0;justify-content:flex-end"><span class="btn">Cancel</span><span class="btn primary">Create space</span></div>
+    </div>
+    <div class="cap"><b>New space.</b> One-line description; who sees it moves into the choice itself, named with the company ("ARCA sees…"). The two cards become one segmented control. Branch hint says what happens ("opens the project folder" / "new worktree").</div>
+  </div>
+</div>
+</body>
+</html>
