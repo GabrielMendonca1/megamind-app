@@ -1,19 +1,10 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { home, readTextFile, run, spaces, agents, theme, checking } from "herdr";
+import { run, spaces, agents, theme, checking, shared, openOverlay } from "herdr";
+import { mmApi, mmCall } from "./mm.js";
 
-// Megamind projects, read from the local mm daemon (mm/api.json).
-async function mmApi() {
-  const text = await readTextFile(home() + "/.config/megamind/mm/api.json");
-  if (!text) throw new Error("mm daemon não está rodando");
-  return JSON.parse(text);
-}
-
-async function get(api, path) {
-  const r = await fetch(api.url + path, { headers: { Authorization: "Bearer " + api.token } });
-  if (!r.ok) throw new Error(path + ": " + r.status);
-  return r.json();
-}
+// Megamind projects of the chosen company, from the local mm daemon.
+const get = (api, path) => mmCall(api, "GET", path);
 
 const norm = (p) => (p || "").replace(/\/+$/, "");
 
@@ -33,6 +24,15 @@ export default class MegamindProjects extends View {
     cx.spawn(async (cx) => {
       try {
         const api = await mmApi();
+        if (!api) {
+          this.onboard();
+          throw new Error("O Megamind (mm) não está instalado nesta máquina.");
+        }
+        const status = await get(api, "/v1/status");
+        if (!status.signed_in) {
+          this.onboard();
+          throw new Error("Você ainda não entrou no Megamind.");
+        }
         this.companies = (await get(api, "/v1/companies")).filter((c) => c.enrolled);
         if (!this.companies.some((c) => c.slug === this.company)) this.company = this.companies[0]?.slug ?? null;
         this.projects = this.company ? await get(api, "/v1/companies/" + this.company + "/projects") : [];
@@ -43,6 +43,13 @@ export default class MegamindProjects extends View {
       }
       cx.notify();
     });
+  }
+
+  // Once per run, unless the person already skipped or finished it.
+  onboard() {
+    if (this.asked || shared("mm.onboard")) return;
+    this.asked = true;
+    openOverlay({ mod: "mm-onboard", kind: "dialog", width: 480, height: 340 });
   }
 
   pick(slug, cx) {
@@ -97,7 +104,8 @@ export default class MegamindProjects extends View {
         .children(this.companies.map((c) => div().id("c-" + c.slug).px(8).py(2).rounded(6)
           .bg(c.slug === this.company ? t.selected : t.chrome).hover((s) => s.bg(t.hover))
           .on_click((_e, cx) => this.pick(c.slug, cx)).child(c.name || c.slug))))
-      .when(!!this.error, (el) => el.child(div().p(10).text_color(t.blocked).child(this.error)))
+      .when(!!this.error, (el) => el.child(div().id("mm-err").p(10).text_color(t.blocked).hover((s) => s.bg(t.hover))
+        .on_click(() => openOverlay({ mod: "mm-onboard", kind: "dialog", width: 480, height: 340 })).child(this.error)))
       .child(v_flex().id("list").flex_1().overflow_y_scrollbar().px(4).pb(10)
         .when(need.length > 0, (el) => el.child(section("PRECISA DE VOCÊ")).children(need.map((p) => this.row(p, t))))
         .child(section("PROJETOS"))

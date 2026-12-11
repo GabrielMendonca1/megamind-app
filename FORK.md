@@ -31,3 +31,4 @@ O objetivo é seguir o upstream de perto e customizar o mínimo.
 | `defaults/frame/welcome/megamind.js`, `main.js` | primeira página do welcome: entrar no Megamind (mm local) ou "Not now"; título "Bem-vindo ao Megamind" |
 | `defaults/frame/welcome/herdr.png` | logo do Megamind no welcome e no topo da barra lateral (nome mantido: outros mods o referenciam) |
 | `megamind/mods/*` | mods do Megamind (fonte). `scripts/megamind-sync` copia para `defaults/mods` antes do build; `scripts/megamind-dev` liga no app aberto para hot reload |
+| `defaults/layouts/main.json` | bloco `megamind` (mod `mm-projects`) na barra lateral, entre Spaces e Agents |

@@ -1,0 +1,13 @@
+{
+  "place": "none",
+  "palette": [
+    {
+      "title": "Megamind: entrar",
+      "command": "mod.open",
+      "args": {
+        "name": "mm-onboard"
+      },
+      "words": "megamind login entrar conta"
+    }
+  ]
+}

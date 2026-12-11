@@ -264,6 +264,16 @@
               }
             },
             {
+              "type": "block",
+              "id": "megamind",
+              "size": {
+                "weight": 1.4
+              },
+              "content": {
+                "mod": "mm-projects"
+              }
+            },
+            {
               "id": "agents",
               "type": "block",
               "size": {
