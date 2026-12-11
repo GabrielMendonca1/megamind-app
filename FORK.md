@@ -35,5 +35,6 @@ O objetivo é seguir o upstream de perto e customizar o mínimo.
 | `distribution/install.sh`, `install.ps1` | endereço padrão do feed do Megamind |
 | `Cargo.toml` | versão `<upstream>-megamind.<n>` |
 | `defaults/layouts/main.json` | bloco `megamind` (mod `mm-projects`) entre Spaces e Agents; coluna `space-side` (mod `mm-space`) à direita; `tabs-row` com o botão `mm-space-toggle` no fim das abas; `min` em `megamind` (38) e `agents` (40) para um divisor não cobrir o título de um bloco recolhido |
+| `src/window.rs`, `src/window/stack_drag.rs` | um divisor de coluna arrastado além do mínimo de um bloco empurra os blocos seguintes (pilha) em vez de parar ou cobrir um bloco recolhido; em `window.rs` só `mod stack_drag;` e uma linha em `drag_to`. Pares com espaço seguem o arraste do upstream |
 | `defaults/mods/sheet-side/main.js` | o + de Spaces abre `mm-new-space` em vez de `space.new`; o ícone da busca usa a marca em `mm-projects`; clicar em "Agents" recolhe o bloco `agents` até o título (`foldAgents`) |
 | `defaults/mods/sheet-side/spaces.js` | `people()`: uma linha de bolinhas com as iniciais de quem está em cada space, embaixo dele, lidas de `shared("space.people")` (publicado por `mm-projects`) |
