@@ -49,6 +49,7 @@ export default class MegamindProjects extends View {
     this.refresh(cx);
     cx.timer.every(15000, (cx) => this.refresh(cx));
     cx.timer.every(60000, (cx) => cx.notify()); // "há X min"
+    cx.timer.every(2000, () => this.publishPeople());
   }
 
   // Folding shrinks this block to its header so Spaces and Agents get the room.
@@ -106,6 +107,10 @@ export default class MegamindProjects extends View {
         this.sessions = (await get(api, "/v1/local/sessions")).items ?? [];
         await this.avatars();
         // mm-space and mm-new-space read the catalog from here instead of asking mm again.
+        const who = status.account?.name || status.account?.email || "";
+        const initials = who.split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?";
+        this.me = { initials, name: who, color: "#0f6f74", fg: "#ffffff" };
+        this.publishPeople();
         const cat = { companies: this.companies, projects: this.projects, avatar: this.avatar, sessions: this.sessions, email: status.account?.email ?? "", name: status.account?.name ?? "" };
         const json = JSON.stringify(cat);
         if (json !== this.published) { this.published = json; setShared("mm.catalog", cat); }
@@ -115,6 +120,22 @@ export default class MegamindProjects extends View {
       }
       cx.notify();
     });
+  }
+
+  // The Spaces list draws shared "space.people": for now only you, on spaces of company projects.
+  // When the hub's space roster ships, the other people go in the same list.
+  publishPeople() {
+    if (!this.me) return;
+    const meta = shared("mm.spaces") ?? {};
+    const all = Object.values(this.projects).flat().filter((p) => p.folder);
+    const out = {};
+    for (const sp of spaces()) {
+      if (sp.machine) continue;
+      const m = meta[norm(sp.folder)] ?? meta[sp.folder];
+      if (m?.company || all.some((p) => inside(sp.folder, p.folder))) out[sp.id] = [this.me];
+    }
+    const json = JSON.stringify(out);
+    if (json !== this.peopleJson) { this.peopleJson = json; setShared("space.people", out); }
   }
 
   // Downloads each company's GitHub org avatar once into data/mm-avatars.

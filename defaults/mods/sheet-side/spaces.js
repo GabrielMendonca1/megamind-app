@@ -577,8 +577,18 @@ export class SpaceList {
           .when(!tree && !letters, el => el.child(h_flex().w(15).flex_none().items_center().justify_center()
             .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(fill))))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
-          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
+          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())
+          .child(this.people(w, t)),
       );
+  }
+
+  // Megamind: who is in the space, as small initials published in shared "space.people" (FORK.md).
+  people(w, t) {
+    const list = (shared("space.people")?.[w.id] ?? []).slice(0, 3);
+    return h_flex().flex_none().when(list.length > 0, el => el.children(list.map((p, i) =>
+      div().size(16).rounded_full().flex().items_center().justify_center().when(i > 0, d => d.ml(-4))
+        .bg(p.color ?? t.raised).border_1().border_color(t.chrome).text_size(8.5).font_semibold()
+        .text_color(p.fg ?? t.foreground).child(p.initials ?? "?"))));
   }
 
   compact({ w }, t, fill) {

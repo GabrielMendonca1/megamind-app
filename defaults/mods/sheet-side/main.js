@@ -17,6 +17,9 @@ export default class SheetSide extends View {
       this.scroll = ScrollHandle.new();
     } else if (this.part === "agents") {
       this.agents = new AgentList(cx, persist);
+      // Megamind: clicking "Agents" folds the block to its heading (FORK.md).
+      this.folded = localStorage.getItem("agents.block.folded") === "1";
+      if (persist && this.folded) this.foldAgents(true);
     }
   }
 
@@ -61,6 +64,12 @@ export default class SheetSide extends View {
     return h_flex().gap(6).items_center().child("Agents")
       .when(list.length > 0, el => el.child(div().text_color(t.dim).opacity(0.8).child(String(list.length))))
       .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`${needs} ${needs === 1 ? "needs" : "need"} you`)));
+  }
+
+  foldAgents(on) {
+    this.folded = on;
+    localStorage.setItem("agents.block.folded", on ? "1" : "0");
+    run("layout.resize", on ? { id: "agents", px: 40 } : { id: "agents", weight: 1 });
   }
 
   heading(t, title) {
@@ -135,12 +144,14 @@ export default class SheetSide extends View {
       `Sort agents: ${grouped ? "Grouped by space" : "Priority"}`,
       () => openOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }));
     return v_flex().size_full().min_h(0).text_size(13)
-      .when(!narrow, el => el.child(this.heading(t, this.agentsTitle(t)).mx(8).mt(6).child(sort)))
-      .when(!narrow && agents().length === 0, el => el.child(div().px(16).text_size(12).line_height("18px").text_color(t.dim)
+      .when(!narrow, el => el.child(this.heading(t, h_flex().id("sheet-agents-fold").cursor_pointer()
+        .hover(s => s.text_color(t.foreground)).on_click((_e, cx) => { this.foldAgents(!this.folded); cx.notify(); })
+        .child(this.agentsTitle(t))).mx(8).mt(6).child(sort)))
+      .when(!narrow && !this.folded && agents().length === 0, el => el.child(div().px(16).text_size(12).line_height("18px").text_color(t.dim)
         .tooltip("Older versions and agents inside tmux may not report it.")
         .child("Agents show up here once they report their status.")))
-      .child(v_flex().id("sheet-agents").flex_1().min_h(0).px(narrow ? 0 : 8)
-        .overflow_y_scrollbar().mode("hover").children(this.agents.rows(t, narrow)))
+      .when(!this.folded || narrow, el => el.child(v_flex().id("sheet-agents").flex_1().min_h(0).px(narrow ? 0 : 8)
+        .overflow_y_scrollbar().mode("hover").children(this.agents.rows(t, narrow))))
       .when(narrow, el => el.child(h_flex().h(28).flex_none().items_center().justify_center()
         .child(div().id("sheet-agents-expand").text_color(t.dim).hover(s => s.text_color(t.foreground)).tooltip("Expand sidebar")
           .on_click(toggleSidebar).child("»"))));
