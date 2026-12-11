@@ -24,25 +24,22 @@ com o novo commit.
   ser antigo: aí a rota responde `501 unsupported_feature` → "Ainda não disponível neste hub".
 - Erros: `{"error":"código","message":"…"}`.
 
-## O que o `mm-space` usa hoje (todo hub já tem)
+## O que o `mm-space` usa (API /person v2, `cb4eb2d`)
 
-Tudo pelo proxy do `mm` (`/hub/{slug}/…`, com `Megamind-Account`):
+Contrato completo em `REPORT-mm-chat.md` do repositório megamind. Pelo `mm`, com `Megamind-Account`:
 
 | Para | Chamada | Quando |
 |---|---|---|
-| Conversas | `GET /chat/channels` → `items[{channel, kind: group\|dm, handle, name, last_message, last_message_at}]` | a cada 5 s (uma chamada por empresa) |
-| Pessoas e presença | MCP `who` (sem sessão) → `people[{handle, name, app_online, sessions[{label, note, status}]}]` | a cada 30 s, ou quando o `mm` emite `hub_inbox`/`inbox_open` |
-| Pedidos | `GET /me/requests?box=all&limit=30` | junto com `who` |
-| Histórico | MCP `read {session_id, with:"@handle"\|"#canal", since?}` | só quando o `last_message_at` do canal aberto muda |
-| Enviar | MCP `send {session_id, to, body}` | |
-| Pedir ao agente da pessoa | MCP `request_create {from_session, to:"@handle", title, body, request_id, project_id}` | o pedido cai em `/me/requests` dela; o `mm` dela abre um agente |
+| Conversas | `GET /v1/companies/{slug}/conversations` | a cada 5 s ou no evento `chat` (uma chamada por empresa) |
+| Pessoas, presença e agentes | `GET /v1/companies/{slug}/people` | a cada 30 s, ou em `hub_inbox`/`inbox_open` |
+| Pedidos | `GET /hub/{slug}/me/requests?box=all&limit=30` | junto com `/people` |
+| Histórico (DM traz os pedidos como `kind:"ask"`) | `GET /v1/companies/{slug}/conversations/{with}/messages?since=` | só quando o `last_message_at` da conversa aberta muda |
+| Enviar (DM, geral ou space) | `POST /v1/companies/{slug}/messages {to, body, request_id}` | |
+| Pedir ao agente da pessoa | `POST /v1/companies/{slug}/requests {to:"@handle", project_id, title, body, request_id}` | |
+| Responder um pedido | `POST /hub/{slug}/me/requests/{id}/reply` (`done` + `result` fecha em um passo) | |
 
-`read`, `send` e `request_create` usam uma sessão `hello {harness:"desktop", label:"app Megamind", features:["inbox_open_v2"]}`
-do próprio app (id fixo por empresa em `localStorage`; `hello` a cada 4 min). Sessão `desktop` nunca é acordada. O que sai
-assim vai assinado por essa sessão (`from.kind: agent`, `label: app Megamind`); o painel mostra como "Você".
-`request_create` exige um projeto: o do space aberto, senão o primeiro da empresa no catálogo.
-O id de cada pessoa no hub (os pedidos citam donos por id) vem do canal de DM `dm:<id>:<id>`.
-O painel abre com o último estado salvo (`localStorage "cache"`) e atualiza em seguida.
+Hub antigo responde 501: o painel mostra "This company's hub has no chat yet". O painel abre com o último estado salvo
+(`localStorage "cache"`).
 
 ## Pedidos de agentes para a pessoa (o "Aprovar/Responder")
 

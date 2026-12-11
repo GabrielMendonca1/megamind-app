@@ -15,31 +15,36 @@ globalThis.fetch = (...a) => (requests++, realFetch(...a));
 const hub = new Hub(), cat = { email: env.email, companies: [{ slug: env.slug, name: "Arca", user: env.user }], projects: { [env.slug]: [{ id: "hello-world" }] } };
 await hub.load(cat, true);
 const d = hub.company(env.slug), founder = d.people.find((p) => p.handle === "founder");
-assert(founder && !d.people.some((p) => p.handle === d.handle), "people without me");
+assert(founder?.id && !d.people.some((p) => p.id === env.user), "people without me");
 assert(d.asks.some((a) => a.title === "mm review" && hub.toMe(d, a)), "asks for me");
 const group = d.convs.find((c) => c.kind === "group");
 assert(group, "group conversation");
 
-// A light tick is one request per company; nothing is read while the channel is unchanged.
+// A light tick is one request per company; nothing is read while the conversation is unchanged.
 requests = 0; await hub.load(cat, false);
 assert(requests === 1, "light tick: " + requests);
 
 const cx = { spawn: (f) => f(cx), notify() {} };
 hub.cat = cat;
-await hub.show(cx, { slug: env.slug, kind: "group", title: "geral", with: "#" + group.channel });
-await new Promise((ok) => hub.send(cx, "teste do painel", ok));
-await until(async () => { await hub.load(cat, false); return hub.messages.at(-1)?.body === "teste do painel"; }, "message read back");
-assert(hub.messages.at(-1).who === "Você", "own message");
+await hub.show(cx, { slug: env.slug, kind: "group", title: "geral", with: group.channel });
+await hub.send(cx, "teste do painel", () => {});
+await until(async () => { await hub.load(cat, false); return hub.messages.at(-1)?.body === "teste do painel"; }, "group message read back");
+assert(hub.messages.at(-1).author_id === env.user && hub.messages.at(-1).author_kind === "human", "posted as the person");
 requests = 0; await hub.load(cat, false);
 assert(requests === 1, "no read when unchanged: " + requests);
 
-// "Pedir ao agente dele": the message becomes a request to the person, shown in their conversation.
-await hub.show(cx, { slug: env.slug, kind: "dm", title: "founder", with: "@founder", person: "founder", ask: true });
-await new Promise((ok) => hub.send(cx, "Gera os testes de frete\npor região", ok));
-await until(async () => { await hub.load(cat, true); const c = hub.company(env.slug); return hub.asks(c, c.people.find((p) => p.handle === "founder")).some((x) => x.title === "Gera os testes de frete" && x.status === "sent"); }, "ask to the person");
-const a = d.asks.find((x) => x.title === "mm review");
-await new Promise((ok) => hub.answer(cx, env.slug, a, "accepted", "Aprovado.", ok));
-await until(async () => { await hub.load(cat, true); return hub.company(env.slug).asks.find((x) => x.id === a.id)?.status === "accepted"; }, "ask accepted");
+// DM, then "Ask their agent": the request shows up in the DM as an ask.
+await hub.show(cx, { slug: env.slug, kind: "dm", title: "founder", with: "@founder", person: "founder" });
+await hub.send(cx, "oi founder", () => {});
+hub.open.ask = true;
+await hub.send(cx, "Gera os testes de frete\npor região", () => {});
+await until(async () => { await hub.load(cat, true); return hub.messages.some((m) => m.kind === "ask" && m.ask.title === "Gera os testes de frete"); }, "ask in the DM");
+assert(hub.messages.some((m) => m.body === "oi founder"), "dm message");
+
+// One-step answer of an ask addressed to me.
+const a = hub.company(env.slug).asks.find((x) => x.title === "mm review");
+await hub.answer(cx, env.slug, a, "done", "Feito por aqui.");
+await until(async () => { await hub.load(cat, true); return hub.company(env.slug).asks.find((x) => x.id === a.id)?.status === "done"; }, "ask answered");
 
 // Events: inbox_open, the way main.js subscribes.
 const events = [];
