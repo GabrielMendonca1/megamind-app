@@ -168,19 +168,21 @@ export default class MegamindNewSpace extends View {
     const t = theme();
     const o = this.options[this.pick];
     const b = slug(this.branch.value().trim()) || "main";
-    const branchHint = b === "main" ? "the project folder" : "its own worktree";
+    const branchHint = b === "main" ? "opens the project folder" : "new worktree";
     const local = !o?.p;
-    const choice = (on, title, sub, value) => h_flex().id("vis-" + value).flex_1().p(11).gap(10).rounded(8).cursor_pointer()
-      .bg(t.background).border(1).border_color(on ? t.foreground : t.input)
+    // "Who sees it": one segmented control; the selected half is lifted.
+    const choice = (on, title, sub, value) => v_flex().id("vis-" + value).flex_1().px(10).py(7).gap(1).rounded(7).cursor_pointer()
+      .when(on, (el) => el.bg(t.background).border_1().border_color(t.border))
+      .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
       .on_click((_e, cx) => { this.shared = value; cx.notify(); })
-      .child(div().size(14).mt(1).flex_none().rounded(7).border(on ? 4.5 : 1.5).border_color(on ? t.foreground : t.dim))
-      .child(v_flex().gap(2).child(div().text_size(13.5).child(title)).child(div().text_size(12).text_color(t.muted).child(sub)));
+      .child(div().text_size(13).text_color(on ? t.foreground : t.muted).child(title))
+      .child(div().text_size(11.5).text_color(t.muted).child(sub));
 
     return v_flex().id("mm-new-space").track_focus(this.handle).size_full().px(26).pt(22).pb(20).gap(14)
       .bg(t.popover).text_color(t.foreground).text_size(13.5)
       .child(v_flex().gap(8)
         .child(div().text_size(18).child("New space"))
-        .child(div().text_size(13).text_color(t.muted).child("A place to work inside a project. When shared, people in the company see who is in it and can join.")))
+        .child(div().text_size(13).text_color(t.muted).child("A place to work inside a project.")))
       .child(this.field(t, "Name", this.input(t, "name", this.name)))
       .child(this.field(t, "Project", v_flex().gap(4)
         .child(h_flex().id("mm-proj").h(38).px(12).gap(9).items_center().rounded(8).bg(t.background).border(1)
@@ -203,9 +205,9 @@ export default class MegamindNewSpace extends View {
       .when(!this.picking && !local, (el) => el
         .child(this.field(t, "Branch", this.input(t, "branch", this.branch, branchHint))))
       .when(!this.picking && !local && !o.p.personal, (el) => el
-        .child(this.field(t, "Who sees it", h_flex().gap(8)
-          .child(choice(this.shared, "Shared", "People in the company see it and can join", true))
-          .child(choice(!this.shared, "Only me", "Local, as today", false)))))
+        .child(this.field(t, "Who sees it", h_flex().gap(4).p(3).rounded(9).bg(t.raised)
+          .child(choice(this.shared, "Shared", `${o.c.name || o.c.slug} sees who is in it and can join`, true))
+          .child(choice(!this.shared, "Only me", "Stays on this computer", false)))))
       .when(Boolean(this.error), (el) => el.child(div().text_size(12.5).text_color(t.blocked).child(this.error)))
       .child(div().flex_1())
       .child(h_flex().gap(8).justify_end()

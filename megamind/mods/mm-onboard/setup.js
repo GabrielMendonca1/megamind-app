@@ -1,14 +1,16 @@
-import { div } from "gpui-kit";
+import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { mmApi, mmCall } from "./mm.js";
 
+const ICON_CHECK = "mods/workspace-chrome/check.svg";
+
 // Project setup after sign-in. mm scans, clones and registers; this view only chooses.
-const KIND = { found: "Register existing folder", clone: "Clone and register", manual: "No automatic clone", conflict: "Resolve in mm", registered: "Already registered" };
+const KIND = { found: "Register folder", clone: "Clone", manual: "No automatic clone", conflict: "Resolve in mm", registered: "Ready" };
 const RANK = Object.keys(KIND);
 const STEP = {
   loading: ["Looking for projects", "mm is reading your companies and the folders on this computer."],
-  choose: ["Projects on this computer", "Review the folders and check what you want to set up."],
-  confirm: ["Confirm setup", "Check the actions. No folder will be moved."],
+  choose: ["Projects on this computer", "We found these in your companies. Check what to set up; no folder is moved."],
+  confirm: ["Clone and set up?", "mm clones these into each company's default folder and registers them. No folder is moved."],
   applying: ["Setting up projects", "mm is registering the folders and cloning what you checked."],
   done: ["Projects set up"],
   error: ["Could not continue"],
@@ -76,12 +78,18 @@ export class ProjectSetup {
   row(t, item, choosing) {
     const can = choosing && (item.kind === "found" || item.kind === "clone");
     const on = this.pick.has(item.key);
-    return h_flex().id("p-" + item.key).gap(9).py(7).border_t_1().border_color(t.border).items_start()
-      .when(can, (el) => el.cursor_pointer().on_click((_e, cx) => { on ? this.pick.delete(item.key) : this.pick.add(item.key); cx.notify(); }))
-      .child(div().w(14).h(14).mt(2).rounded(4).border_1().border_color(can ? t.input : "#00000000").bg(can && on ? t.solid : "#00000000"))
+    const ready = item.kind === "registered";
+    return h_flex().id("p-" + item.key).gap(10).px(8).mx(-8).py(7).rounded(7).items_center()
+      .when(can, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => { on ? this.pick.delete(item.key) : this.pick.add(item.key); cx.notify(); }))
+      .child(div().size(16).flex_none().rounded(4).flex().items_center().justify_center()
+        .when(can, (el) => el.border_1().border_color(on ? t.solid : t.input).when(on, (b) => b.bg(t.solid)))
+        .when(can && on, (el) => el.child(svg(ICON_CHECK).size(11).text_color(t.solid_foreground)))
+        .when(ready, (el) => el.child(svg(ICON_CHECK).size(12).text_color(t.done))))
       .child(v_flex().flex_1().min_w(0)
-        .child(div().text_size(12.5).text_color(t.foreground).child(`${item.title} · ${KIND[item.kind]}`))
-        .when(Boolean(item.path), (el) => el.child(div().truncate().text_size(11).text_color(t.muted).child(item.path))));
+        .child(div().truncate().text_size(13).text_color(ready ? t.muted : t.foreground).child(item.title))
+        .when(Boolean(item.path) && !ready, (el) => el.child(div().truncate().text_size(11.5).text_color(t.dim).child(item.path))))
+      .child(div().flex_none().text_size(11.5).px(ready ? 0 : 7).py(2).rounded(5)
+        .when(!ready, (el) => el.bg(t.raised)).text_color(item.kind === "clone" ? t.accent : t.muted).child(KIND[item.kind]));
   }
 
   render(t, owner) {
@@ -91,25 +99,33 @@ export class ProjectSetup {
     const [title, hint = step === "done" ? this.summary : this.error] = STEP[step];
     const go = (to) => (_e, cx) => { this.step = to; cx.notify(); };
     const close = () => owner.close("signed_in");
+    const clones = chosen.filter((i) => i.kind === "clone").length;
+    const registers = chosen.length - clones;
+    const summary = [registers && `${registers} folder${registers > 1 ? "s" : ""} to register`, clones && `${clones} to clone`].filter(Boolean).join(", ");
+    const setUp = `Set up ${chosen.length} project${chosen.length > 1 ? "s" : ""}`;
     const buttons = {
-      choose: [["setup-later", "Not now", false, close], chosen.length && ["setup-review", "Review selection", true, go("confirm")]],
-      confirm: [["setup-back", "Back", false, go("choose")],
-        ["setup-apply", chosen.some((i) => i.kind === "clone") ? "Confirm clone and register" : "Confirm register", true, (_e, cx) => this.apply(cx)]],
+      // Cloning writes new folders, so it gets a second look; registering alone goes straight through.
+      choose: [["setup-later", "Not now", false, close], chosen.length && ["setup-go", setUp, true, clones ? go("confirm") : (_e, cx) => this.apply(cx)]],
+      confirm: [["setup-back", "Back", false, go("choose")], ["setup-apply", "Clone and set up", true, (_e, cx) => this.apply(cx)]],
       error: [["setup-close", "Close", false, close], ["setup-retry", "Refresh search", true, (_e, cx) => this.load(cx)]],
       done: [["setup-done", "Done", true, close]],
     }[step] ?? [];
-    return v_flex().id("root").size_full().bg(t.popover).p(20).gap(8)
-      .child(h_flex().justify_between().child(div().text_size(12).font_semibold().text_color(t.foreground).child("Megamind"))
-        .child(div().text_size(11).text_color(t.muted).child("● Account connected")))
+    const header = (name) => {
+      const of = list.filter((i) => i.company === name);
+      const todo = of.filter((i) => i.kind === "found" || i.kind === "clone").length;
+      const ready = of.filter((i) => i.kind === "registered").length;
+      return h_flex().pt(12).pb(4).text_size(11.5).font_semibold().text_color(t.muted).child(div().flex_1().child(name))
+        .when(step === "choose", (el) => el.child(div().font_normal().text_color(t.dim)
+          .child([todo && `${todo} to set up`, ready && `${ready} ready`].filter(Boolean).join(" · "))));
+    };
+    return v_flex().id("root").size_full().bg(t.popover).px(24).pt(22).pb(18).gap(6)
       .child(div().text_size(17).font_semibold().text_color(t.foreground).child(title))
       .child(owner.para(t, hint ?? ""))
-      .child(v_flex().id("projects").flex_1().min_h(0).overflow_y_scrollbar()
+      .child(v_flex().id("projects").flex_1().min_h(0).mt(4).overflow_y_scrollbar()
         .when(step === "choose" && !list.length, (el) => el.child(owner.para(t, "No projects found in this account's companies.")))
-        .children(list.flatMap((i, n) => [
-          ...(list[n - 1]?.company !== i.company ? [div().pt(6).pb(4).text_size(11.5).font_semibold().text_color(t.ansi6).child(i.company)] : []),
-          this.row(t, i, step === "choose"),
-        ])))
-      .child(h_flex().gap(8).pt(8).justify_end().border_t_1().border_color(t.border)
+        .children(list.flatMap((i, n) => [...(list[n - 1]?.company !== i.company ? [header(i.company)] : []), this.row(t, i, step === "choose")])))
+      .child(h_flex().gap(8).pt(12).items_center().border_t_1().border_color(t.border)
+        .child(div().flex_1().text_size(12.5).text_color(t.muted).child(step === "choose" ? summary : ""))
         .children(buttons.filter(Boolean).map((b) => owner.button(t, ...b))));
   }
 }

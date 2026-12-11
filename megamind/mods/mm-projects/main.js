@@ -72,6 +72,7 @@ export default class MegamindProjects extends View {
         const status = api && await mmCall(api, "GET", "/v1/status");
         if (!status?.signed_in) {
           if (!this.asked && !shared("mm.onboard")) { this.asked = true; openOverlay(ONBOARD); }
+          this.signedOut = api ? "signin" : "install";
           throw Error(api ? "You are not signed in to Megamind yet." : "Megamind (mm) is not installed.");
         }
         const get = (path) => mmCall(api, "GET", path);
@@ -91,7 +92,7 @@ export default class MegamindProjects extends View {
         this.me = { initials: initials || "?", name: name || email, color: "#0f6f74", fg: "#ffffff" };
         // mm-space and mm-new-space read the catalog from here instead of asking mm again.
         this.publish("mm.catalog", { companies: this.companies, projects: this.projects, avatar: this.avatar, sessions: sessions.items ?? [], email, name });
-        this.error = null;
+        this.error = this.signedOut = null;
       } catch (e) {
         this.error = String(e?.message ?? e);
       }
@@ -146,47 +147,51 @@ export default class MegamindProjects extends View {
     return { views, unlinked };
   }
 
-  chip(c, t, urgent) {
-    const [bg, fg] = PALETTE[this.companies.indexOf(c) % PALETTE.length].split(":");
-    const on = c.slug === this.company;
-    const avatar = this.avatar[c.slug];
-    return div().id("c-" + c.slug).relative().w(22).h(22).rounded(6).flex().items_center().justify_center()
-      .text_size(11).font_semibold().cursor_pointer().tooltip(c.name || c.slug)
-      .bg(avatar ? t.chrome : on ? bg : t.raised).text_color(on ? fg : t.muted).hover((s) => s.opacity(0.85))
-      .on_click((_e, cx) => this.select(c.slug, cx))
-      .child(avatar ? image(avatar).size(20).rounded(5).opacity(on ? 1 : 0.4) : (c.name || c.slug).slice(0, 2).toUpperCase())
-      .when(urgent, (el) => el.child(this.dot(t.blocked, t)));
+  // Company chips at full strength; the selected one is lifted. The badge counts what needs you.
+  chip(id, t, on, body, badge, badgeColor, tooltip, onClick) {
+    return div().id(id).relative().w(24).h(24).rounded(6).flex().items_center().justify_center().cursor_pointer()
+      .text_size(10.5).font_semibold().text_color(on ? t.foreground : t.muted).tooltip(tooltip)
+      .when(on, (el) => el.bg(t.background).border_1().border_color(t.input))
+      .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
+      .on_click(onClick).child(body)
+      .when(badge > 0, (el) => el.child(div().absolute().top(-5).right(-6).min_w(12).h(12).px(2).rounded(6).flex().items_center().justify_center()
+        .bg(badgeColor).border_2().border_color(t.chrome).text_size(8.5).font_bold().text_color("#ffffff").child(String(badge))));
   }
 
-  personalChip(t, unlinked) {
-    const on = this.company === PERSONAL.slug;
-    return div().id("c-pessoal").relative().w(22).h(22).rounded(6).flex().items_center().justify_center().cursor_pointer()
-      .bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted).hover((s) => s.bg(t.hover))
-      .tooltip("Personal: folders outside your companies")
-      .on_click((_e, cx) => this.select(PERSONAL.slug, cx))
-      .child(svg(ICON("folder")).size(13))
-      .when(unlinked && !on, (el) => el.child(this.dot(t.working, t)));
-  }
-
-  dot(color, t) {
-    return div().absolute().top(-2).right(-2).w(8).h(8).rounded(4).bg(color).border_2().border_color(t.chrome);
-  }
-
-  // One line per project, styled like the native Spaces rows; agents show as a count.
+  // A dot only when something runs or a space is open; an idle project is muted text.
   row(t, { p, space, status, working, blocked }) {
-    const note = blocked ? `${blocked} need${blocked > 1 ? "" : "s"} you` : working ? `${working} agent${working > 1 ? "s" : ""}` : space?.branch ?? "";
-    return h_flex().id("p-" + p.id).mx(6).px(8).py(6).gap(9).items_center().rounded(7)
-      .bg(space?.active ? t.selected : t.chrome).when(Boolean(p.folder), (el) => el.hover((s) => s.bg(t.hover)).on_click(() => this.open(p)))
-      .child(working && !blocked
-        ? div().w(8).h(8).flex_none().child(div().size_full().rounded(4).bg(t.working).loop("opacity", { from: 0.35, to: 1, period: 1200 }))
-        : div().w(8).h(8).rounded(4).flex_none().bg(blocked ? t.blocked : status === "done" ? t.done : space ? t.idle : t.chrome)
-          .when(!status, (el) => el.border_1().border_color(t.dim)))
+    const note = blocked ? "needs you" : working ? `${working} agent${working > 1 ? "s" : ""}` : space?.branch ?? "";
+    return h_flex().id("p-" + p.id).mx(8).px(8).h(30).flex_none().gap(9).items_center().rounded(7)
+      .when(Boolean(space?.active), (el) => el.bg(t.selected))
+      .when(Boolean(p.folder), (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click(() => this.open(p)))
+      .child(div().size(7).rounded_full().flex_none()
+        .when(Boolean(status), (el) => el.bg(blocked ? t.blocked : working ? t.working : status === "done" ? t.done : t.idle))
+        .when(Boolean(working && !blocked), (el) => el.loop("opacity", { from: 0.35, to: 1, period: 1200 })))
       .child(div().flex_1().min_w(0).truncate().text_size(13).text_color(status ? t.foreground : t.muted).child(p.title || p.id))
-      .when(Boolean(note), (el) => el.child(div().max_w(120).truncate().text_size(12).text_color(blocked ? t.blocked : working ? t.working : t.dim).child(note)));
+      .when(Boolean(note), (el) => el.child(div().flex_none().max_w(120).truncate().text_size(12)
+        .when(Boolean(blocked), (n) => n.font_medium()).text_color(blocked ? t.blocked : working ? t.working : t.dim).child(note)));
   }
 
-  muted(t, id, text, onClick) {
-    return div().id(id).px(14).pt(8).pb(4).text_size(12).text_color(t.dim).when(Boolean(onClick), (el) => el.hover((s) => s.text_color(t.muted)).on_click(onClick)).child(text);
+  label(t, id, text, onClick, open) {
+    return h_flex().id(id).px(16).pt(10).pb(4).gap(4).items_center().text_size(11.5).text_color(t.dim)
+      .when(Boolean(onClick), (el) => el.cursor_pointer().hover((s) => s.text_color(t.muted)).on_click(onClick)
+        .child(svg(ICON(open ? "chevron-down" : "chevron-right")).size(11)))
+      .child(text);
+  }
+
+  // Signed out or mm missing: a short note with the action, not an error line.
+  callout(t) {
+    const [lead, rest, action] = this.signedOut === "install"
+      ? ["Install Megamind to see your companies' projects.", " Terminals keep working without it.", "Set up"]
+      : this.signedOut === "signin"
+        ? ["See your companies' projects here.", " Sign in to Megamind; terminals keep working without an account.", "Sign in"]
+        : [this.error, "", "Open Megamind"];
+    return v_flex().mx(8).my(4).p(10).pl(12).gap(8).rounded(8).bg(t.background).border_1().border_color(t.border)
+      .child(div().text_size(12.5).line_height("18px").text_color(this.signedOut ? t.muted : t.blocked)
+        .child(h_flex().flex_wrap().child(div().font_semibold().text_color(t.foreground).child(lead)).child(rest)))
+      .child(div().id("mm-signin").self_start().h(28).px(12).rounded(7).flex().items_center().cursor_pointer()
+        .bg(t.solid).text_color(t.solid_foreground).text_size(12.5).font_medium().hover((s) => s.opacity(0.9))
+        .on_click(() => openOverlay(ONBOARD)).child(action));
   }
 
   render() {
@@ -194,32 +199,38 @@ export default class MegamindProjects extends View {
     const { views, unlinked } = this.model();
     const personal = this.company === PERSONAL.slug;
     const off = personal ? [] : (this.projects[this.company] ?? []).filter((p) => !p.folder);
+    const list = (el) => el
+      .children((views[this.company] ?? []).map((i) => this.row(t, i)))
+      .when(off.length > 0, (el) => el
+        .child(this.label(t, "mm-off", `${off.length} not on this computer`, (_e, cx) => { this.showOff = !this.showOff; cx.notify(); }, this.showOff))
+        .when(Boolean(this.showOff), (el) => el.children(off.map((p) => this.row(t, { p })))))
+      .when(personal && unlinked.length > 0, (el) => el
+        .child(this.label(t, "mm-unlinked", "Open spaces without a project"))
+        .children(unlinked.map((sp) => h_flex().id("u-" + sp.id).mx(8).px(8).h(30).flex_none().gap(9).items_center().rounded(7).hover((s) => s.bg(t.hover))
+          .child(div().size(7).flex_none())
+          .child(div().flex_1().min_w(0).truncate().text_size(13).text_color(t.muted).child(sp.name))
+          .child(h_flex().id("link-" + sp.id).flex_none().gap(4).px(6).py(2).rounded(5).items_center().cursor_pointer().text_size(11.5)
+            .text_color(t.muted).hover((s) => s.bg(t.raised).text_color(t.foreground)).tooltip(sp.folder)
+            .on_click((_e, cx) => this.addFolder(cx, sp.folder))
+            .child(svg(ICON("plus")).size(11)).child("Save as project")))))
+      .when(personal, (el) => el.child(h_flex().id("mm-add").mx(8).px(8).h(30).flex_none().gap(9).items_center().rounded(7)
+        .text_size(13).text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
+        .on_click((_e, cx) => this.addFolder(cx))
+        .child(svg(ICON("folder-plus")).size(13)).child("Add a folder…")));
     return v_flex().id("root").size_full().bg(t.chrome).text_color(t.foreground)
-      .child(h_flex().px(14).pt(10).pb(4).gap(6).items_center()
-        .child(h_flex().id("mm-fold").flex_1().gap(4).items_center().cursor_pointer().text_size(12.5).text_color(t.muted)
+      .child(h_flex().px(16).pt(8).pb(4).gap(6).items_center()
+        .child(h_flex().id("mm-fold").flex_1().gap(4).items_center().cursor_pointer().text_size(11.5).font_medium().text_color(t.dim)
           .hover((s) => s.text_color(t.foreground)).on_click((_e, cx) => { this.fold(!this.collapsed); cx.notify(); })
-          .child("Projects").when(this.collapsed, (el) => el.child(svg(ICON("chevron-right")).size(11))))
-        .children(this.companies.map((c) => this.chip(c, t, views[c.slug].some((i) => i.blocked))))
-        .child(this.personalChip(t, unlinked.length > 0)))
-      .when(Boolean(this.error), (el) => el.child(div().id("mm-err").mx(6).px(8).py(6).rounded(7).text_size(12.5).text_color(t.blocked)
-        .hover((s) => s.bg(t.hover)).on_click(() => openOverlay(ONBOARD)).child(this.error)))
-      .when(!this.collapsed, (el) => el.child(v_flex().id("list").flex_1().min_h(0).overflow_y_scrollbar().pb(8)
-        .children((views[this.company] ?? []).map((i) => this.row(t, i)))
-        .when(off.length > 0, (el) => el
-          .child(this.muted(t, "mm-off", `${this.showOff ? "▾" : "▸"} ${off.length} sem pasta nesta máquina`, (_e, cx) => { this.showOff = !this.showOff; cx.notify(); }))
-          .when(Boolean(this.showOff), (el) => el.children(off.map((p) => this.row(t, { p })))))
-        .when(personal && unlinked.length > 0, (el) => el
-          .child(this.muted(t, "mm-unlinked", "Spaces without a project"))
-          .children(unlinked.map((sp) => h_flex().id("u-" + sp.id).mx(6).px(8).py(5).gap(9).items_center().rounded(7).hover((s) => s.bg(t.hover))
-            .child(div().w(8).h(8).rounded(4).flex_none().border_1().border_color(t.dim))
-            .child(div().flex_1().min_w(0).truncate().text_size(12.5).text_color(t.muted).child(sp.name))
-            .child(h_flex().id("link-" + sp.id).gap(4).px(6).py(2).rounded(5).items_center().cursor_pointer().text_size(11.5)
-              .text_color(t.muted).hover((s) => s.bg(t.raised).text_color(t.foreground)).tooltip(sp.folder)
-              .on_click((_e, cx) => this.addFolder(cx, sp.folder))
-              .child(svg(ICON("plus")).size(11)).child("Project")))))
-        .when(personal, (el) => el.child(h_flex().id("mm-add").mx(6).px(8).py(6).gap(9).items_center().rounded(7)
-          .text_size(12.5).text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
-          .on_click((_e, cx) => this.addFolder(cx))
-          .child(svg(ICON("folder-plus")).size(13)).child("Add folder…")))));
+          .child("Projects").child(svg(ICON(this.collapsed ? "chevron-right" : "chevron-down")).size(11)))
+        .children(this.companies.map((c) => {
+          const avatar = this.avatar[c.slug];
+          return this.chip("c-" + c.slug, t, c.slug === this.company,
+            avatar ? image(avatar).size(18).rounded(4) : (c.name || c.slug).slice(0, 2).toUpperCase(),
+            views[c.slug].filter((i) => i.blocked).length, t.blocked, c.name || c.slug, (_e, cx) => this.select(c.slug, cx));
+        }))
+        .child(this.chip("c-pessoal", t, personal, svg(ICON("folder")).size(13), personal ? 0 : unlinked.length, t.working,
+          "Personal: folders outside your companies", (_e, cx) => this.select(PERSONAL.slug, cx))))
+      .when(Boolean(this.error), (el) => el.child(this.callout(t)))
+      .when(!this.collapsed, (el) => el.child(list(v_flex().id("list").flex_1().min_h(0).overflow_y_scrollbar().pb(8))));
   }
 }

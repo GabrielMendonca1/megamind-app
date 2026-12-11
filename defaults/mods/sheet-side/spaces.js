@@ -588,9 +588,10 @@ export class SpaceList {
   people(list, t) {
     return h_flex().flex_none().pl(15).pb(2).items_start()
       .child(div().w(9).h(9).flex_none().border_l(1).border_b(1).rounded_bl(5).border_color(t.border))
-      .child(h_flex().flex_1().min_w(0).flex_wrap().gap(3).pl(4).children(list.map((p) =>
+      .child(h_flex().flex_1().min_w(0).flex_wrap().gap(3).pl(4).children(list.slice(0, 9).map((p) =>
         div().size(16).rounded_full().flex().items_center().justify_center()
-          .bg(p.color ?? t.raised).text_size(8.5).font_semibold().text_color(p.fg ?? t.foreground).child(p.initials ?? "?"))));
+          .bg(p.color ?? t.raised).text_size(8).font_semibold().text_color(p.fg ?? t.foreground).child(p.initials ?? "?")))
+        .when(list.length > 9, (el) => el.child(div().h(16).px(2).flex().items_center().text_size(10.5).text_color(t.dim).child(`+${list.length - 9}`))));
   }
 
   compact({ w }, t, fill) {
