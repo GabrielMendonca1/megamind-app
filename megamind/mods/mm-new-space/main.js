@@ -1,9 +1,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { run, props, closeOverlay, theme, spaces, shared, setShared, exec, home, appHome, readTextFile, pickFolder } from "herdr";
-import { PERSONAL, personalProjects, addPersonal } from "./personal.js";
-import { connect, unavailable } from "./api.js";
-import { norm, projectOf } from "./spaces.js";
+import { PERSONAL, UNAVAILABLE, norm, inside, mmApi, mmCall, personalProjects, addPersonal } from "./mm.js";
 
 // "Novo space": a name, a catalog project, an optional new branch (a git worktree) and who sees it.
 const ICON = (name) => "mods/workspace-chrome/" + name + ".svg";
@@ -13,6 +11,27 @@ const dash = (s) => s.replace(/\//g, "-");
 async function git(cwd, args) {
   const r = await exec("git", ["-C", cwd, ...args], { timeout: 600000 });
   return { ok: r.code === 0, out: r.stdout.trim(), err: r.stderr.trim() };
+}
+
+// The catalog project of a space: as recorded in shared "mm.spaces" when made here, else by folder.
+function projectOf(space, cat, meta) {
+  const m = space && (meta?.[norm(space.folder)] ?? meta?.[space.folder]);
+  for (const c of space ? cat?.companies ?? [] : []) for (const p of cat.projects?.[c.slug] ?? [])
+    if (m ? m.company === c.slug && m.project === p.id : inside(space.folder, p.folder)) return { company: c, project: p };
+  return null;
+}
+
+// The space's hub entry, when shared and the hub has spaces; null keeps it local.
+async function hubSpace(company, email, body) {
+  const api = await mmApi();
+  const status = api && await mmCall(api, "GET", "/v1/status");
+  if (!status) return null;
+  if (!status.signed_in || status.account?.email !== email) throw Error("A conta mudou. Aguarde o catálogo atualizar.");
+  if (!status.features?.includes("spaces_v1")) return null;
+  try {
+    const { id } = await mmCall(api, "POST", `/v1/companies/${encodeURIComponent(company)}/spaces`, body, status.account.id);
+    return { id, account: status.account.id };
+  } catch (e) { if (e.message !== UNAVAILABLE) throw e; return null; }
 }
 
 async function worktreeRoot() {
@@ -60,8 +79,7 @@ export default class MegamindNewSpace extends View {
   close() { closeOverlay(props().overlay); }
 
   choose(want) {
-    const same = (a, b) => (a || "").replace(/[\\/]+$/, "").toLowerCase() === (b || "").replace(/[\\/]+$/, "").toLowerCase();
-    const i = this.options.findIndex((o) => want && o.p && (want.folder ? o.p.personal && same(o.p.folder, want.folder) : o.c?.slug === want.c && o.p?.id === want.p));
+    const i = this.options.findIndex((o) => want && o.p && (want.folder ? o.p.personal && norm(o.p.folder) === norm(want.folder) : o.c?.slug === want.c && o.p?.id === want.p));
     if (i >= 0) this.pick = i;
     else if (this.pick === undefined) this.pick = 0;
   }
@@ -120,16 +138,7 @@ export default class MegamindNewSpace extends View {
       folder = path;
     }
     if (o.p.personal) { run("space.new", { name, folder, argv: ["pi"] }); return ""; }
-    let hub = null;
-    if (this.shared) {
-      const client = await connect(o.c.slug, this.email);
-      if (client?.features.includes("spaces_v1")) {
-        try {
-          const { id } = await client.call("/spaces", "POST", { project: o.p.id, name, branch });
-          hub = { id, account: client.account };
-        } catch (e) { if (e.message !== unavailable) throw e; }
-      }
-    }
+    const hub = this.shared ? await hubSpace(o.c.slug, this.email, { project: o.p.id, name, branch }) : null;
     const meta = { ...(shared("mm.spaces") ?? {}) };
     meta[folder] = { company: o.c.slug, project: o.p.id, shared: this.shared, name, branch, hub };
     setShared("mm.spaces", meta);
