@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix='mm-space-e2e-') as tmp, contextlib.Exit
     # The open ask lives in a project that is not mapped here, so it never opens an agent.
     h.hub(h.client(), SLUG, 'POST', '/projects', token=h.bearers[SLUG], body={'repo_url': 'https://github.com/local-fixture/ask-only'})
     h.item(SLUG, 'ask-only')
-    ctx = json.dumps({'email': P3, 'slug': SLUG, 'user': user, 'project': PROJECT})
+    ctx = json.dumps({'email': P3, 'slug': SLUG, 'user': user})
     proc = subprocess.Popen(['node', '--import', str(HERE / 'shims.mjs'), str(HERE / 'client.test.mjs')], text=True,
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=os.environ | {'TEST_CTX': ctx, 'MEGAMIND_HOME': str(h.root)})
     line = proc.stdout.readline()
@@ -41,4 +41,4 @@ with tempfile.TemporaryDirectory(prefix='mm-space-e2e-') as tmp, contextlib.Exit
     require(f'INBOX {item}' in out, f'inbox_open item: {out}')
     result = h.command_result(SLUG, item)
     require(result.get('ok') is True and str(result.get('terminal_handle', '')).startswith('herdr-app:'), f'hub result {result}')
-    print('PASS: mm-space panel (chat, spaces, asks, events, inbox_open)')
+    print('PASS: mm-space panel (people, chat, asks, events, inbox_open)')
