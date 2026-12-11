@@ -34,6 +34,6 @@ O objetivo é seguir o upstream de perto e customizar o mínimo.
 | `.github/workflows/release.yml` | build no Mac do Gabriel (runner `megamind-mac`) e no Windows de `vars.WINDOWS_RUNNER`; publica Mac e Windows no feed do megamind-cloud por scp (usuário `appreleases`, secret `APP_RELEASES_SSH_KEY`, variável `APP_RELEASES_HOST`); sem Linux; não espera o `ci.yml` |
 | `distribution/install.sh`, `install.ps1` | endereço padrão do feed do Megamind |
 | `Cargo.toml` | versão `<upstream>-megamind.<n>` |
-| `defaults/layouts/main.json` | bloco `megamind` (mod `mm-projects`) entre Spaces e Agents; coluna `space-side` (mod `mm-space`) à direita; `tabs-row` com o botão `mm-space-toggle` no fim das abas |
+| `defaults/layouts/main.json` | bloco `megamind` (mod `mm-projects`) entre Spaces e Agents; coluna `space-side` (mod `mm-space`) à direita; `tabs-row` com o botão `mm-space-toggle` no fim das abas; `min` em `megamind` (38) e `agents` (40) para um divisor não cobrir o título de um bloco recolhido |
 | `defaults/mods/sheet-side/main.js` | o + de Spaces abre `mm-new-space` em vez de `space.new`; o ícone da busca usa a marca em `mm-projects`; clicar em "Agents" recolhe o bloco `agents` até o título (`foldAgents`) |
 | `defaults/mods/sheet-side/spaces.js` | `people()`: uma linha de bolinhas com as iniciais de quem está em cada space, embaixo dele, lidas de `shared("space.people")` (publicado por `mm-projects`) |

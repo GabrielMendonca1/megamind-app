@@ -1,11 +1,12 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { run, spaces, agents, panes, theme, checking, shared, setShared, openOverlay, exec, appHome, readTextFile, pickFolder } from "herdr";
+import { run, layout, spaces, agents, panes, theme, checking, shared, setShared, openOverlay, exec, appHome, readTextFile, pickFolder } from "herdr";
 import { PERSONAL, norm, mmApi, mmCall, personalProjects, addPersonal } from "./mm.js";
 
 // Megamind sidebar: company icons on top, then the selected company's projects.
 const ONBOARD = { mod: "mm-onboard", kind: "dialog", width: 520, height: 460 };
 const BLOCK = "megamind"; // this mod's block in layouts/main.json
+const FOLDED = 48; // px at or under which the block shows only its header
 const RANK = { blocked: 0, working: 1, done: 2, idle: 3 };
 const PALETTE = ["#3b2f63:#c9b8ff", "#1f3b37:#8ee0cf", "#4a2a22:#ffb59c", "#2a3550:#a8c3ff", "#45391c:#f2d27a"];
 const under = (dir, folder) => Boolean(dir && folder) && (dir === folder || dir.startsWith(folder + "/")); // both norm()ed
@@ -28,17 +29,20 @@ export default class MegamindProjects extends View {
     this.personal = [];
     this.avatar = {};
     this.company = localStorage.getItem("company");
-    this.collapsed = localStorage.getItem("collapsed") === "1";
     if (checking()) return;
-    if (this.collapsed) this.fold(true);
     this.refresh(cx);
     cx.timer.every(15000, (cx) => this.refresh(cx));
   }
 
-  // Folding shrinks this block to its header so Spaces and Agents get the room.
+  // Folded is the block's real height, not a flag: a divider drag that opens the block shows the list,
+  // and one that squeezes it to the header folds it. The layout keeps the size across restarts.
+  get collapsed() {
+    const find = (n) => n?.id === BLOCK ? n : (n?.children ?? []).map(find).find(Boolean);
+    const px = find(layout())?.size?.px;
+    return px !== undefined && px <= FOLDED;
+  }
+
   fold(on) {
-    this.collapsed = on;
-    localStorage.setItem("collapsed", on ? "1" : "0");
     run("layout.resize", on ? { id: BLOCK, px: 38 } : { id: BLOCK, weight: 1.2 });
   }
 
@@ -196,6 +200,7 @@ export default class MegamindProjects extends View {
 
   render() {
     const t = theme();
+    const collapsed = this.collapsed;
     const { views, unlinked } = this.model();
     const personal = this.company === PERSONAL.slug;
     const off = personal ? [] : (this.projects[this.company] ?? []).filter((p) => !p.folder);
@@ -220,8 +225,8 @@ export default class MegamindProjects extends View {
     return v_flex().id("root").size_full().bg(t.chrome).text_color(t.foreground)
       .child(h_flex().px(16).pt(8).pb(4).gap(6).items_center()
         .child(h_flex().id("mm-fold").flex_1().gap(4).items_center().cursor_pointer().text_size(11.5).font_medium().text_color(t.dim)
-          .hover((s) => s.text_color(t.foreground)).on_click((_e, cx) => { this.fold(!this.collapsed); cx.notify(); })
-          .child("Projects").child(svg(ICON(this.collapsed ? "chevron-right" : "chevron-down")).size(11)))
+          .hover((s) => s.text_color(t.foreground)).on_click(() => this.fold(!collapsed))
+          .child("Projects").child(svg(ICON(collapsed ? "chevron-right" : "chevron-down")).size(11)))
         .children(this.companies.map((c) => {
           const avatar = this.avatar[c.slug];
           return this.chip("c-" + c.slug, t, c.slug === this.company,
@@ -231,6 +236,6 @@ export default class MegamindProjects extends View {
         .child(this.chip("c-pessoal", t, personal, svg(ICON("folder")).size(13), personal ? 0 : unlinked.length, t.working,
           "Personal: folders outside your companies", (_e, cx) => this.select(PERSONAL.slug, cx))))
       .when(Boolean(this.error), (el) => el.child(this.callout(t)))
-      .when(!this.collapsed, (el) => el.child(list(v_flex().id("list").flex_1().min_h(0).overflow_y_scrollbar().pb(8))));
+      .when(!collapsed, (el) => el.child(list(v_flex().id("list").flex_1().min_h(0).overflow_y_scrollbar().pb(8))));
   }
 }

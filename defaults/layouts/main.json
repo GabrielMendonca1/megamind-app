@@ -265,6 +265,7 @@
             {
               "type": "block",
               "id": "megamind",
+              "min": 38,
               "size": {
                 "weight": 1.2
               },
@@ -275,6 +276,7 @@
             {
               "type": "block",
               "id": "agents",
+              "min": 40,
               "size": {
                 "weight": 1
               },

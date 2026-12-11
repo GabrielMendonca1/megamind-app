@@ -17,9 +17,6 @@ export default class SheetSide extends View {
       this.scroll = ScrollHandle.new();
     } else if (this.part === "agents") {
       this.agents = new AgentList(cx, persist);
-      // Megamind: clicking "Agents" folds the block to its heading (FORK.md).
-      this.folded = localStorage.getItem("agents.block.folded") === "1";
-      if (persist && this.folded) this.foldAgents(true);
     }
   }
 
@@ -66,9 +63,14 @@ export default class SheetSide extends View {
       .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`${needs} ${needs === 1 ? "needs" : "need"} you`)));
   }
 
+  // Megamind: clicking "Agents" folds the block to its heading (FORK.md). Folded is the block's
+  // real height, so a divider drag that opens it shows the list instead of empty space.
+  get folded() {
+    const px = findNode(layout(), "agents")?.size?.px;
+    return px !== undefined && px <= 48;
+  }
+
   foldAgents(on) {
-    this.folded = on;
-    localStorage.setItem("agents.block.folded", on ? "1" : "0");
     run("layout.resize", on ? { id: "agents", px: 40 } : { id: "agents", weight: 1 });
   }
 
@@ -145,7 +147,7 @@ export default class SheetSide extends View {
       () => openOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }));
     return v_flex().size_full().min_h(0).text_size(13)
       .when(!narrow, el => el.child(this.heading(t, h_flex().id("sheet-agents-fold").cursor_pointer()
-        .hover(s => s.text_color(t.foreground)).on_click((_e, cx) => { this.foldAgents(!this.folded); cx.notify(); })
+        .hover(s => s.text_color(t.foreground)).on_click(() => this.foldAgents(!this.folded))
         .child(this.agentsTitle(t))).mx(8).mt(6).child(sort)))
       .when(!narrow && !this.folded && agents().length === 0, el => el.child(div().px(16).text_size(12).line_height("18px").text_color(t.dim)
         .tooltip("Older versions and agents inside tmux may not report it.")
