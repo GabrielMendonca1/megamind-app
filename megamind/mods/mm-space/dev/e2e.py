@@ -27,7 +27,9 @@ with tempfile.TemporaryDirectory(prefix='mm-space-e2e-') as tmp, contextlib.Exit
     h.hub(h.client(), SLUG, 'POST', '/projects', token=h.bearers[SLUG], body={'repo_url': f'https://github.com/local-fixture/{PROJECT}'})
     folder = Path(tmp) / 'checkout'; folder.mkdir()
     h.mm('map', '--company', SLUG, PROJECT, str(folder))
-    h.item(SLUG, PROJECT)  # an open ask for the person
+    # The open ask lives in a project that is not mapped here, so it never opens an agent.
+    h.hub(h.client(), SLUG, 'POST', '/projects', token=h.bearers[SLUG], body={'repo_url': 'https://github.com/local-fixture/ask-only'})
+    h.item(SLUG, 'ask-only')
     ctx = json.dumps({'email': P3, 'slug': SLUG, 'user': user, 'project': PROJECT})
     proc = subprocess.Popen(['node', '--import', str(HERE / 'shims.mjs'), str(HERE / 'client.test.mjs')], text=True,
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=os.environ | {'TEST_CTX': ctx, 'MEGAMIND_HOME': str(h.root)})

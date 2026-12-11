@@ -65,10 +65,23 @@ No `mm-space`: os pedidos abertos do projeto do space aparecem acima da conversa
 "Aprovado."; **Recusar** = `declined`; **Responder** = o texto digitado vira o `result` (`accepted` se ainda `sent`,
 senão `done`); **Concluir** fecha um pedido já aceito.
 
+## Eventos e agentes que abrem sozinhos
+
+`GET /v1/events?handle=inbox_open` (SSE; o mod lê por socket, `HTTP/1.0`, em `events.js`). Com esse `handle`, o app passa a
+ser quem abre agentes: sem app ouvindo, o `mm` abre um Pi em segundo plano.
+
+- `event: chat`, `{"company","account"}`: aviso para reler as conversas.
+- `event: inbox_open`, `{id, company, account, target:"project:<id>", title, inbox_item, cwd, env{MEGAMIND_CONFIG, MEGAMIND_SPAWN_COMMAND}, expires_at}`:
+  o app inicia `pi` com esse `env` (na pasta do projeto) e responde em até 2 min
+  `POST /v1/inbox-open/{id}/result {"ok":true,"terminal_handle":"…"}` (ou `{"ok":false,"error_code":"…"}`) → `204`.
+
+No `mm-space` (`inbox.js`): usa um space do projeto que já existe (o mostrado primeiro), senão cria um; abre uma aba
+com o agente sem roubar o foco e mostra um aviso.
+
 ## Testar sem tocar no mm de verdade
 
 `megamind/mods/mm-space/dev/e2e.py` sobe control, hub e `mm` temporários a partir do worktree do servidor e testa as
-rotas acima (spaces, mensagens, `since`, conversas, pessoas, pedidos):
+rotas acima com o código do próprio mod (`api.js`, `chat.js`, `events.js`, `inbox.js`, com `herdr` e `net` simulados): spaces, mensagens, `since`, conversas, pessoas, pedidos, aviso `chat` e `inbox_open` até o resultado chegar ao hub:
 
 ```sh
 PYTHONPATH=~/Projects/megamind-wt/mm-chat-api/e2e/directory GOTOOLCHAIN=go1.26.3 \
