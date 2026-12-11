@@ -1,6 +1,6 @@
 # Installs the Megamind app on Windows, and herdr-core if there's none yet:
 #
-#   powershell -c "irm https://releases.herdr.dev/app/install.ps1 | iex"
+#   powershell -c "irm https://megamind.ogtecnologia.com.br/app-releases/app/install.ps1 | iex"
 #
 # The app into %LOCALAPPDATA%\Programs\herdr-app (added to your PATH for
 # `herdr-app`), Megamind in the Start menu. The core, with its own installer,
@@ -16,7 +16,7 @@ $ProgressPreference = "SilentlyContinue"
 # throw, not exit: under `irm | iex`, exit would close the person's window.
 function Fail($why) { throw "herdr: $why" }
 
-$releases = if ($env:HERDR_RELEASES_URL) { $env:HERDR_RELEASES_URL.TrimEnd("/") } else { "https://releases.herdr.dev" }
+$releases = if ($env:HERDR_RELEASES_URL) { $env:HERDR_RELEASES_URL.TrimEnd("/") } else { "https://megamind.ogtecnologia.com.br/app-releases" }
 $dir = Join-Path $env:LOCALAPPDATA "Programs\herdr-app"
 $arch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
 if ($arch -ne "AMD64") { Fail "no build for $arch Windows yet (x64 only)" }

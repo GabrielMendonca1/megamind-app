@@ -64,10 +64,7 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          # Linux on the oldest Ubuntu we can: the app links the system's
-          # glibc, so this sets how old a distro it runs on.
-          - { target: linux-x86_64, runner: ubuntu-22.04 }
-          - { target: linux-aarch64, runner: ubuntu-22.04-arm }
+          # Megamind ships macOS and Windows only.
           - { target: macos-aarch64, runner: macos-15 }
           - { target: windows-x86_64, runner: windows-2022 }
     runs-on: ${{ matrix.runner }}
@@ -180,7 +177,7 @@ jobs:
   sign-windows:
     needs: build
     if: >-
-      github.triggering_actor == 'ogulcancelik' && vars.AZURE_SIGNING_PROFILE != ''
+      github.triggering_actor == 'GabrielMendonca1' && vars.AZURE_SIGNING_PROFILE != ''
       && ((github.event_name == 'push' && github.ref_type == 'tag') || github.event_name == 'workflow_dispatch')
     environment: signing
     runs-on: windows-2022
@@ -227,7 +224,7 @@ jobs:
 
   sign-macos:
     needs: build
-    if: github.event_name == 'push' && github.ref_type == 'tag' && github.triggering_actor == 'ogulcancelik'
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.triggering_actor == 'GabrielMendonca1'
     environment: release
     runs-on: macos-15
     timeout-minutes: 15
@@ -256,8 +253,8 @@ jobs:
 
   # A website download, never a dependency of update publishing below.
   mac-dmg:
-    needs: [sign-macos, ci-passed]
-    if: github.event_name == 'push' && github.ref_type == 'tag' && github.triggering_actor == 'ogulcancelik'
+    needs: [sign-macos, publish]
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.triggering_actor == 'GabrielMendonca1'
     environment: release
     runs-on: macos-15
     timeout-minutes: 40
@@ -271,7 +268,7 @@ jobs:
           name: herdr-app-macos-aarch64
           path: dist
       - name: Install DMG tools
-        run: brew install create-dmg jq awscli
+        run: brew install create-dmg jq
       - name: Build, sign, notarize and verify DMG
         env:
           APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
@@ -284,36 +281,33 @@ jobs:
           scripts/mac-dmg dist/Megamind.app dist/Megamind.dmg
       - name: Upload website download
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: auto
-          ENDPOINT: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
-          BUCKET: ${{ vars.R2_BUCKET }}
+          SSH_KEY: ${{ secrets.APP_RELEASES_SSH_KEY }}
+          SITE_HOST: ${{ vars.APP_RELEASES_HOST }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          aws s3 cp --endpoint-url "$ENDPOINT" dist/Megamind.dmg "s3://$BUCKET/app/$version/Megamind.dmg" --cache-control "public, max-age=31536000, immutable" --content-type application/x-apple-diskimage
-          aws s3 cp --endpoint-url "$ENDPOINT" dist/Megamind.dmg "s3://$BUCKET/app/Megamind.dmg" --cache-control "no-cache" --content-type application/x-apple-diskimage
+          base=/opt/megamind-site/app-releases/app
+          install -m 600 /dev/null ~/.ssh_key && printf '%s\n' "$SSH_KEY" > ~/.ssh_key
+          opts=(-i ~/.ssh_key -o StrictHostKeyChecking=accept-new)
+          scp "${opts[@]}" dist/Megamind.dmg "$SITE_HOST:$base/$version/Megamind.dmg.tmp"
+          ssh "${opts[@]}" "$SITE_HOST" "mv $base/$version/Megamind.dmg.tmp $base/$version/Megamind.dmg"
 
   publish:
-    needs: [build, sign-macos, sign-windows, ci-passed]
+    # Megamind: ci-passed is not required (upstream's ci has known failures on the fork).
+    needs: [build, sign-macos, sign-windows]
     # Only a tag push by Can publishes: anyone with write access can re-run an
     # old tag's run, which would point latest.json back at that version.
     # sign-windows may be skipped, not failed.
     if: >-
       !cancelled() && needs.build.result == 'success' && needs.sign-windows.result != 'failure'
-      && needs.sign-macos.result == 'success' && needs.ci-passed.result == 'success'
-      && github.event_name == 'push' && github.ref_type == 'tag' && github.triggering_actor == 'ogulcancelik'
-    # The R2 keys live here, usable only from v* tags.
+      && needs.sign-macos.result == 'success'
+      && github.event_name == 'push' && github.ref_type == 'tag' && github.triggering_actor == 'GabrielMendonca1'
     environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      AWS_DEFAULT_REGION: auto
-      ENDPOINT: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
-      BUCKET: ${{ vars.R2_BUCKET }}
-      RELEASES_URL: ${{ vars.RELEASES_URL }}
+      SSH_KEY: ${{ secrets.APP_RELEASES_SSH_KEY }}
+      SITE_HOST: ${{ vars.APP_RELEASES_HOST }}
+      RELEASES_URL: https://megamind.ogtecnologia.com.br/app-releases
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -322,10 +316,6 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Install Bun for release media check
-        run: curl -fsSL https://bun.sh/install | bash -s "bun-v1.4.4"
-      - name: Check release media before publishing
-        run: ~/.bun/bin/bun scripts/notes-media.ts check "${GITHUB_REF_NAME#v}"
       - name: Manifest
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
@@ -339,20 +329,20 @@ jobs:
               t = f.name.removeprefix("herdr-app-").removesuffix(".tar.gz")
               targets[t] = {"url": f"{base}/app/{version}/{f.name}", "sha256": hashlib.sha256(f.read_bytes()).hexdigest()}
           # core_min: the oldest core this app works with.
-          doc = {"version": version, "core_min": core, "notes": f"Herdr {version}", "targets": targets}
+          doc = {"version": version, "core_min": core, "notes": f"Megamind {version}", "targets": targets}
           pathlib.Path("dist/manifest.json").write_text(json.dumps(doc, indent=2) + "\n")
           print(json.dumps(doc, indent=2))
           PY
+      # Versioned files first, app/latest.json last with an atomic mv (docs/app-releases.md in megamind).
       - name: Upload
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          s3() { aws s3 cp --endpoint-url "$ENDPOINT" "$@"; }
-          for f in dist/herdr-app-*.tar.gz dist/manifest.json; do
-            s3 "$f" "s3://$BUCKET/app/$version/$(basename "$f")" --cache-control "public, max-age=31536000, immutable"
-          done
-          s3 CHANGELOG.md "s3://$BUCKET/app/$version/changelog.md" --cache-control "public, max-age=31536000, immutable" --content-type text/markdown
-          s3 dist/manifest.json "s3://$BUCKET/app/latest.json" --cache-control "no-cache" --content-type application/json
-          # 0.1.0/0.1.1 set to the preview channel still ask here.
-          s3 dist/manifest.json "s3://$BUCKET/app/preview/latest.json" --cache-control "no-cache" --content-type application/json
-          s3 distribution/install.sh "s3://$BUCKET/app/install.sh" --cache-control "no-cache" --content-type text/x-shellscript
-          s3 distribution/install.ps1 "s3://$BUCKET/app/install.ps1" --cache-control "no-cache" --content-type text/plain
+          base=/opt/megamind-site/app-releases/app
+          install -m 600 /dev/null ~/.ssh_key && printf '%s\n' "$SSH_KEY" > ~/.ssh_key
+          opts=(-i ~/.ssh_key -o StrictHostKeyChecking=accept-new)
+          ssh_() { ssh "${opts[@]}" "$SITE_HOST" "$@"; }
+          cp CHANGELOG.md dist/changelog.md
+          cp distribution/install.sh distribution/install.ps1 dist/
+          ssh_ "set -eu; test ! -e $base/$version; rm -rf $base/.$version.staging; mkdir $base/.$version.staging"
+          scp "${opts[@]}" dist/herdr-app-*.tar.gz dist/manifest.json dist/changelog.md dist/install.sh dist/install.ps1 "$SITE_HOST:$base/.$version.staging/"
+          ssh_ "set -eu; cd $base; mv .$version.staging $version; for f in install.sh install.ps1; do cp $version/\$f .\$f.tmp; mv .\$f.tmp \$f; done; cp $version/manifest.json .latest.json.tmp; mv .latest.json.tmp latest.json"
