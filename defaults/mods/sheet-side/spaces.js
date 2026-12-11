@@ -585,6 +585,15 @@ export class SpaceList {
 
   // Megamind: who is in the space, under it on a branch line, from shared "space.people" (FORK.md).
   person(p, t, i) {
+    const branch = (pl) => div().w(9).h(12).mt(-12).ml(pl).flex_none().border_l(1).border_b(1).rounded_bl(6).border_color(t.border);
+    const bots = p.agents > 0 && h_flex().h(22).flex_none().pl(37).gap(6).items_center()
+      .child(branch(0))
+      .child(svg("mods/mm-projects/robot.svg").size(13).flex_none().text_color(t.dim))
+      .child(div().text_size(11.5).text_color(t.dim).child(`${p.agents} ${p.agents === 1 ? "agente" : "agentes"}`));
+    return v_flex().flex_none().child(this.personRow(p, t)).when(Boolean(bots), el => el.child(bots));
+  }
+
+  personRow(p, t) {
     return h_flex().h(24).flex_none().pl(15).gap(6).items_center()
       .child(div().w(9).h(12).mt(-12).flex_none().border_l(1).border_b(1).rounded_bl(6).border_color(t.border))
       .child(div().size(16).flex_none().rounded_full().flex().items_center().justify_center()
