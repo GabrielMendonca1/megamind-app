@@ -42,7 +42,8 @@ export class ProjectSetup {
       for (const x of c.conflicts ?? []) out.push({ key: "conflict:" + x.folder, company: c.name || c.slug, title: "Pasta em conflito",
         path: x.folder, kind: "conflict" });
     }
-    return out;
+    const rank = { found: 0, clone: 1, manual: 2, conflict: 3, registered: 4 };
+    return out.sort((a, b) => a.company.localeCompare(b.company) || rank[a.kind] - rank[b.kind]);
   }
 
   selected() { return this.items().filter((i) => this.pick[i.key]); }
