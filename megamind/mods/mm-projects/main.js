@@ -1,12 +1,16 @@
-import { View, div, image } from "gpui-kit";
+import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { run, spaces, agents, panes, theme, checking, shared, setShared, openOverlay, exec, appHome, readTextFile } from "herdr";
+import { run, spaces, agents, panes, theme, checking, shared, setShared, openOverlay, exec, appHome, readTextFile, pickFolder } from "herdr";
 import { mmApi, mmCall } from "./mm.js";
+import { PERSONAL, personalProjects, addPersonal } from "./personal.js";
 
 // Megamind sidebar: company icons on top, then projects with their sessions.
 const get = (api, path) => mmCall(api, "GET", path);
-const norm = (p) => (p || "").replace(/\/+$/, "");
+// Windows paths compare with / and ignoring case, as the file system does.
+const norm = (p) => { const s = (p || "").replace(/\\/g, "/").replace(/\/+$/, ""); return /^[a-z]:\//i.test(s) ? s.toLowerCase() : s; };
 const inside = (cwd, folder) => Boolean(folder) && (norm(cwd) === norm(folder) || norm(cwd).startsWith(norm(folder) + "/"));
+const ONBOARD = { mod: "mm-onboard", kind: "dialog", width: 520, height: 460 };
+const BLOCK = "megamind"; // this mod's block in layouts/main.json
 const RANK = { blocked: 0, working: 1, done: 2, idle: 3 };
 const PALETTE = ["#3b2f63:#c9b8ff", "#1f3b37:#8ee0cf", "#4a2a22:#ffb59c", "#2a3550:#a8c3ff", "#45391c:#f2d27a"];
 
@@ -38,14 +42,39 @@ export default class MegamindProjects extends View {
     this.error = null;
     this.showOff = false;
     this.folded = {};
+    this.collapsed = localStorage.getItem("collapsed") === "1";
+    this.personal = [];
     if (checking()) return;
+    if (this.collapsed) this.fold(true);
     this.refresh(cx);
     cx.timer.every(15000, (cx) => this.refresh(cx));
     cx.timer.every(60000, (cx) => cx.notify()); // "há X min"
   }
 
+  // Folding shrinks this block to its header so Spaces and Agents get the room.
+  fold(on) {
+    this.collapsed = on;
+    localStorage.setItem("collapsed", on ? "1" : "0");
+    run("layout.resize", on ? { id: BLOCK, px: 38 } : { id: BLOCK, weight: 1.2 });
+  }
+
+  addFolder(cx) {
+    cx.spawn(async (cx) => {
+      const folder = await pickFolder({ prompt: "Escolha a pasta do projeto" }).catch(() => null);
+      if (!folder) return;
+      const p = await addPersonal(folder);
+      this.personal = await personalProjects();
+      this.company = PERSONAL.slug;
+      localStorage.setItem("company", PERSONAL.slug);
+      cx.notify();
+      this.open(p);
+    });
+  }
+
   refresh(cx) {
     cx.spawn(async (cx) => {
+      this.personal = await personalProjects();
+      cx.notify();
       try {
         const api = await mmApi();
         if (!api) {
@@ -58,7 +87,7 @@ export default class MegamindProjects extends View {
           throw new Error("Você ainda não entrou no Megamind.");
         }
         this.companies = (await get(api, "/v1/companies")).filter((c) => c.enrolled);
-        if (!this.companies.some((c) => c.slug === this.company)) this.company = this.companies[0]?.slug ?? null;
+        if (this.company !== PERSONAL.slug && !this.companies.some((c) => c.slug === this.company)) this.company = this.companies[0]?.slug ?? null;
         for (const c of this.companies) this.projects[c.slug] = await get(api, "/v1/companies/" + c.slug + "/projects");
         this.sessions = (await get(api, "/v1/local/sessions")).items ?? [];
         await this.avatars();
@@ -94,7 +123,7 @@ export default class MegamindProjects extends View {
   onboard() {
     if (this.asked || shared("mm.onboard")) return;
     this.asked = true;
-    openOverlay({ mod: "mm-onboard", kind: "dialog", width: 480, height: 340 });
+    openOverlay(ONBOARD);
   }
 
   // Agents running inside a project's folder, most urgent first.
@@ -105,7 +134,7 @@ export default class MegamindProjects extends View {
   }
 
   view(slug, cwdOf) {
-    const list = (this.projects[slug] ?? []).filter((p) => p.folder).map((p) => {
+    const list = (slug === PERSONAL.slug ? this.personal : this.projects[slug] ?? []).filter((p) => p.folder).map((p) => {
       const mine = this.agentsOf(p, cwdOf);
       const status = mine[0]?.status ?? (spaces().some((s) => inside(s.folder, p.folder)) ? "idle" : null);
       return { p, mine, status };
@@ -116,7 +145,8 @@ export default class MegamindProjects extends View {
 
   // Asks first: the dialog sets the name, branch and who sees the space.
   open(project) {
-    openOverlay({ mod: "mm-new-space", kind: "dialog", width: 500, height: 540, props: { company: this.company, project: project.id } });
+    const props = project.personal ? { folder: project.folder } : { company: this.company, project: project.id };
+    openOverlay({ mod: "mm-new-space", kind: "dialog", width: 500, height: 540, props });
   }
 
   label(a, cwd) {
@@ -140,6 +170,15 @@ export default class MegamindProjects extends View {
       .when(Boolean(this.avatar?.[c.slug]), (el) => el.child(image(this.avatar[c.slug]).size(20).rounded(5).opacity(on ? 1 : 0.4)))
       .when(!this.avatar?.[c.slug], (el) => el.child(name.slice(0, 2).toUpperCase()))
       .when(urgent, (el) => el.child(div().absolute().top(-2).right(-2).w(8).h(8).rounded(4).bg(t.blocked).border_2().border_color(t.chrome)));
+  }
+
+  personalChip(t) {
+    const on = this.company === PERSONAL.slug;
+    return div().id("c-pessoal").w(22).h(22).rounded(6).flex().items_center().justify_center().cursor_pointer()
+      .bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted).hover((s) => s.bg(t.hover))
+      .tooltip("Pessoal: pastas fora das empresas")
+      .on_click((_e, cx) => { this.company = PERSONAL.slug; localStorage.setItem("company", PERSONAL.slug); if (this.collapsed) this.fold(false); cx.notify(); })
+      .child(svg("mods/workspace-chrome/folder.svg").size(13));
   }
 
   section(t, title, right, color) {
@@ -206,15 +245,20 @@ export default class MegamindProjects extends View {
     const t = theme();
     const cwdOf = Object.fromEntries((panes() ?? []).map((p) => [p.pane, p.cwd]));
     const views = Object.fromEntries(this.companies.map((c) => [c.slug, this.view(c.slug, cwdOf)]));
-    const items = views[this.company] ?? [];
+    const items = this.company === PERSONAL.slug ? this.view(PERSONAL.slug, cwdOf) : views[this.company] ?? [];
     const off = (this.projects[this.company] ?? []).filter((p) => !p.folder);
     return v_flex().id("root").size_full().bg(t.chrome).text_color(t.foreground)
       .child(h_flex().px(14).pt(10).pb(4).gap(6).items_center()
-        .child(div().flex_1().text_size(12.5).text_color(t.muted).child("Projetos"))
-        .children(this.companies.map((c) => this.chip(c, t, (views[c.slug] ?? []).some((i) => i.status === "blocked")))))
+        .child(h_flex().id("mm-fold").flex_1().gap(4).items_center().cursor_pointer().text_size(12.5).text_color(t.muted)
+          .hover((s) => s.text_color(t.foreground))
+          .on_click((_e, cx) => { this.fold(!this.collapsed); cx.notify(); })
+          .child("Projetos")
+          .when(this.collapsed, (el) => el.child(svg("mods/workspace-chrome/chevron-right.svg").size(11))))
+        .children(this.companies.map((c) => this.chip(c, t, (views[c.slug] ?? []).some((i) => i.status === "blocked"))))
+        .child(this.personalChip(t)))
       .when(Boolean(this.error), (el) => el.child(div().id("mm-err").mx(6).px(8).py(6).rounded(7).text_size(12.5).text_color(t.blocked)
-        .hover((s) => s.bg(t.hover)).on_click(() => openOverlay({ mod: "mm-onboard", kind: "dialog", width: 480, height: 340 })).child(this.error)))
-      .child(v_flex().id("list").flex_1().min_h(0).overflow_y_scrollbar().pb(8)
+        .hover((s) => s.bg(t.hover)).on_click(() => openOverlay(ONBOARD)).child(this.error)))
+      .when(!this.collapsed, (el) => el.child(v_flex().id("list").flex_1().min_h(0).overflow_y_scrollbar().pb(8)
         .children(items.map((i) => this.row(t, i)))
         .when(off.length > 0, (el) => el
           .child(div().id("mm-off").px(14).pt(8).pb(4).text_size(12).text_color(t.dim).hover((s) => s.text_color(t.muted))
@@ -223,6 +267,11 @@ export default class MegamindProjects extends View {
           .when(this.showOff, (el) => el.children(off.map((p) =>
             h_flex().mx(6).px(8).py(4).gap(9).items_center()
               .child(div().w(8).h(8).rounded(4).border_1().border_color(t.dim))
-              .child(div().flex_1().truncate().text_size(12.5).text_color(t.dim).child(p.title || p.id)))))));
+              .child(div().flex_1().truncate().text_size(12.5).text_color(t.dim).child(p.title || p.id))))))
+        .when(this.company === PERSONAL.slug, (el) => el.child(h_flex().id("mm-add").mx(6).px(8).py(6).gap(9).items_center().rounded(7)
+          .text_size(12.5).text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
+          .on_click((_e, cx) => this.addFolder(cx))
+          .child(svg("mods/workspace-chrome/folder-plus.svg").size(13))
+          .child("Adicionar pasta…")))));
   }
 }

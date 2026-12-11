@@ -1,6 +1,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { run, props, closeOverlay, theme, spaces, shared, setShared, exec, home, appHome, readTextFile } from "herdr";
+import { run, props, closeOverlay, theme, spaces, shared, setShared, exec, home, appHome, readTextFile, pickFolder } from "herdr";
+import { PERSONAL, personalProjects, addPersonal } from "./personal.js";
 import { connect, unavailable } from "./api.js";
 import { norm, projectOf } from "./spaces.js";
 
@@ -28,10 +29,13 @@ export default class MegamindNewSpace extends View {
     this.email = cat?.email;
     this.options = [{ c: null, p: null }, ...(cat?.companies ?? []).flatMap((c) => (cat.projects?.[c.slug] ?? []).filter((x) => x.folder).map((x) => ({ c, p: x })))];
     const here = projectOf(spaces().find((s) => s.active), cat, shared("mm.spaces"));
-    const want = p.project ? { c: p.company, p: p.project } : here ? { c: here.company.slug, p: here.project.id } : null;
-    this.pick = Math.max(0, this.options.findIndex((o) => want && o.c?.slug === want.c && o.p?.id === want.p));
-    if (this.pick === 0 && this.options.length > 1 && !want) this.pick = 1;
-    this.shared = true;
+    // The last project and visibility picked here are the defaults next time.
+    let last = null;
+    try { last = JSON.parse(localStorage.getItem("last") ?? "null"); } catch {}
+    this.want = p.folder ? { folder: p.folder } : p.project ? { c: p.company, p: p.project } : here ? { c: here.company.slug, p: here.project.id } : last;
+    this.choose(this.want);
+    if (this.pick === 0 && this.options.length > 1 && !this.want) this.pick = 1;
+    this.shared = localStorage.getItem("shared") !== "0";
     this.picking = false;
     this.error = "";
     this.busy = false;
@@ -44,10 +48,38 @@ export default class MegamindNewSpace extends View {
       input.on("focus", (_e, cx) => { this.focus = key; cx.notify(); });
     }
     this.handle = cx.focus_handle();
+    cx.spawn(async (cx) => {
+      const mine = await personalProjects();
+      this.options.push(...mine.map((x) => ({ c: PERSONAL, p: x })));
+      if (this.want && this.pick === 0) this.choose(this.want);
+      cx.notify();
+    });
     cx.timer.after(60, () => this.name.focus());
   }
 
   close() { closeOverlay(props().overlay); }
+
+  choose(want) {
+    const same = (a, b) => (a || "").replace(/[\\/]+$/, "").toLowerCase() === (b || "").replace(/[\\/]+$/, "").toLowerCase();
+    const i = this.options.findIndex((o) => want && o.p && (want.folder ? o.p.personal && same(o.p.folder, want.folder) : o.c?.slug === want.c && o.p?.id === want.p));
+    if (i >= 0) this.pick = i;
+    else if (this.pick === undefined) this.pick = 0;
+  }
+
+  // Any folder on this computer becomes a personal project, then the space's project.
+  pickOther(cx) {
+    this.picking = false;
+    cx.spawn(async (cx) => {
+      const folder = await pickFolder({ prompt: "Escolha a pasta do space" }).catch(() => null);
+      if (folder) {
+        const p = await addPersonal(folder);
+        if (!this.options.some((o) => o.p?.id === p.id)) this.options.push({ c: PERSONAL, p });
+        this.choose({ folder: p.folder });
+        if (!this.name.value().trim()) this.name.set_value(p.title);
+      }
+      cx.notify();
+    });
+  }
 
   go(cx) {
     if (this.busy) return;
@@ -64,10 +96,14 @@ export default class MegamindNewSpace extends View {
     const name = this.name.value().trim();
     if (!name) return "Dê um nome ao space.";
     const o = this.options[this.pick];
+    localStorage.setItem("last", JSON.stringify(!o?.p ? null : o.p.personal ? { folder: o.p.folder } : { c: o.c.slug, p: o.p.id }));
+    localStorage.setItem("shared", this.shared ? "1" : "0");
     if (!o?.p) { run("space.new", { name }); return ""; }
     const branch = slug(this.branch.value().trim()) || "main";
     let folder = norm(o.p.folder);
     const top = await git(folder, ["rev-parse", "--show-toplevel"]);
+    // A personal folder does not need git: the space opens right there.
+    if (!top.ok && o.p.personal) { run("space.new", { name, folder, argv: ["pi"] }); return ""; }
     if (!top.ok) return "A pasta do projeto não é um repositório git.";
     // A checkout already on that branch (the project folder, for main) is used as is.
     const list = await git(top.out, ["worktree", "list", "--porcelain"]);
@@ -83,6 +119,7 @@ export default class MegamindNewSpace extends View {
       if (!r.ok) return r.err || "git worktree add falhou.";
       folder = path;
     }
+    if (o.p.personal) { run("space.new", { name, folder, argv: ["pi"] }); return ""; }
     let hub = null;
     if (this.shared) {
       const client = await connect(o.c.slug, this.email);
@@ -113,6 +150,7 @@ export default class MegamindNewSpace extends View {
   }
 
   orgIcon(t, c) {
+    if (c?.slug === PERSONAL.slug) return svg(ICON("folder")).size(15).flex_none().text_color(t.muted);
     const a = shared("mm.catalog")?.avatar?.[c.slug];
     return a ? image(a).size(16).rounded(4).flex_none() : div().size(16).rounded(4).flex_none().bg(t.raised);
   }
@@ -149,9 +187,13 @@ export default class MegamindNewSpace extends View {
             .on_click((_e, cx) => { this.pick = i; this.picking = false; cx.notify(); })
             .when(!x.p, (el) => el.child(svg(ICON("folder")).size(15).text_color(t.muted)).child(div().flex_1().text_color(t.muted).child("Sem projeto (space local)")))
             .when(Boolean(x.p), (el) => el.child(this.orgIcon(t, x.c)).child(div().flex_1().truncate().child(x.p.title || x.p.id))
-              .child(div().text_size(12).text_color(t.dim).child(x.c.name || x.c.slug)))))))))
+              .child(div().text_size(12).text_color(t.dim).child(x.c.name || x.c.slug)))))
+          .child(h_flex().id("o-other").mx(4).px(8).h(28).gap(9).items_center().rounded(6).cursor_pointer().text_color(t.muted)
+            .hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => this.pickOther(cx))
+            .child(svg(ICON("folder-plus")).size(15)).child(div().flex_1().child("Outra pasta neste computador…")))))))
       .when(!this.picking && !local, (el) => el
-        .child(this.field(t, "Branch", this.input(t, "branch", this.branch, branchHint)))
+        .child(this.field(t, "Branch", this.input(t, "branch", this.branch, branchHint))))
+      .when(!this.picking && !local && !o.p.personal, (el) => el
         .child(this.field(t, "Quem vê", h_flex().gap(8)
           .child(choice(this.shared, "Compartilhado", "Quem é da empresa vê e pode entrar", true))
           .child(choice(!this.shared, "Só eu", "Local, como hoje", false)))))
