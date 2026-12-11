@@ -36,5 +36,7 @@ export async function connect(slug, email) {
   if (!status.signed_in || !status.account?.id || status.account.email !== email) throw Error("A conta mudou. Aguarde o catálogo atualizar.");
   const prefix = "/v1/companies/" + encodeURIComponent(slug);
   return { account: status.account.id, features: status.features ?? [],
-    call: (path, method = "GET", data) => request(prefix + path, method, data, status.account.id) };
+    call: (path, method = "GET", data) => request(prefix + path, method, data, status.account.id),
+    // mm's hub proxy (/hub/{slug}/...): asks addressed to this person live in /me/requests.
+    hub: (path, method = "GET", data) => request("/hub/" + encodeURIComponent(slug) + path, method, data, status.account.id) };
 }

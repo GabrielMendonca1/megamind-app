@@ -73,21 +73,30 @@ export default class MegamindSpace extends View {
 
   message(t, c, m) {
     const agent = m.author_kind === "agent", who = m.author_name || (agent ? "Agente" : "Pessoa");
-    // v1 delivers chat text, not executable approval requests. Approval is a
-    // human reply to this message; it never runs a command on the machine.
-    const approval = agent && (m.requires_approval || /(?:preciso de aprovaç[ãa]o|pode aprovar|aprova[rs]?\?|approval (?:needed|required)|please approve)/i.test(m.body));
-    const answered = c.messages.some(x => x.reply_to === m.id && x.author_id === c.info.company.user);
     const time = new Date(m.created_at);
     return h_flex().gap(7).items_start().flex_none().py(4)
       .child(div().size(20).rounded(agent ? 5 : 10).bg(t.raised).flex_none().flex().justify_center().items_center().text_size(10).child(agent ? "π" : who.slice(0, 1).toUpperCase()))
       .child(v_flex().flex_1().min_w(0).gap(3)
         .child(h_flex().items_center().gap(6).child(div().truncate().font_semibold().child(who))
           .child(div().text_size(11).text_color(t.dim).child(isNaN(time.getTime()) ? "" : [time.getHours(), time.getMinutes()].map(n => String(n).padStart(2, "0")).join(":"))))
-        .child(div().child(m.body))
-        .when(approval && !answered, el => el.child(h_flex().gap(6)
-          .child(this.button(t, "approve-" + m.id, "Aprovar", cx => c.send(cx, m), true))
-          .child(this.button(t, "reply-" + m.id, "Responder", cx => { c.reply = m; c.input.focus(); cx.notify(); })))));
+        .child(div().child(m.body)));
   }
+
+  // An agent's open request to me in this project (GET /me/requests): the server's "ask".
+  ask(t, c, q) {
+    const fresh = q.status === "sent";
+    return v_flex().mx(8).p(8).gap(4).rounded(8).bg(t.raised).flex_none()
+      .child(h_flex().gap(6).items_center().child("π").child(div().flex_1().truncate().font_semibold().child(q.from_label || "Agente"))
+        .child(div().text_size(11).text_color(t.dim).child((q.from_owner_name || "") + (fresh ? "" : " · aceito"))))
+      .child(div().font_semibold().child(q.title))
+      .when(Boolean(q.body), el => el.child(div().text_color(t.muted).child(q.body)))
+      .child(h_flex().gap(6)
+        .when(fresh, el => el.child(this.button(t, "approve-" + q.id, "Aprovar", cx => c.answer(cx, q, "accepted", "Aprovado."), true))
+          .child(this.button(t, "decline-" + q.id, "Recusar", cx => c.answer(cx, q, "declined", "Recusado."))))
+        .when(!fresh, el => el.child(this.button(t, "done-" + q.id, "Concluir", cx => c.answer(cx, q, "done", "Concluído."), true)))
+        .child(this.button(t, "reply-" + q.id, "Responder", cx => { c.reply = q; c.input.focus(); cx.notify(); })));
+  }
+
 
   section(t, title, count, action) {
     return h_flex().px(16).pt(12).pb(6).gap(6).items_center().text_size(12.5).text_color(t.muted)
@@ -171,12 +180,13 @@ export default class MegamindSpace extends View {
       .child(h_flex().pr(12).items_center().child(this.section(t, "Conversa")).child(div().flex_1())
         .when(c.rooms.length > 0 || c.people.length > 0, el => el.child(this.button(t, "mm-choose", c.selection.dm || "Conversas ▾", cx => { c.picking = !c.picking; cx.notify(); }))))
       .when(c.picking, el => el.child(this.picker(t, c)))
+      .children(c.asks.map(q => this.ask(t, c, q)))
       .child(v_flex().id("mm-messages").flex_1().min_h(0).px(14).overflow_y_scrollbar().track_scroll(c.scroll)
         .children(c.messages.map(m => this.message(t, c, m)))
         .when(!c.messages.length, el => el.child(div().py(8).text_size(12.5).text_color(t.dim).child(info ? c.hint : "Este space não é de um projeto do Megamind."))))
       .when(Boolean(c.error), el => el.child(div().px(14).text_color(t.blocked).child(c.error)))
-      .when(Boolean(c.reply), el => el.child(this.button(t, "cancel-reply", "Resposta a " + c.reply.author_name + " · cancelar", cx => { c.reply = null; cx.notify(); })))
-      .when(Boolean(c.target), el => el.child(h_flex().m(8).h(34).flex_none().px(9).gap(6).rounded(8).bg(t.raised).items_center()
+      .when(Boolean(c.reply), el => el.child(this.button(t, "cancel-reply", "Resposta a " + (c.reply.author_name || c.reply.from_label || "agente") + " · cancelar", cx => { c.reply = null; cx.notify(); })))
+      .when(Boolean(c.target || c.reply?.status), el => el.child(h_flex().m(8).h(34).flex_none().px(9).gap(6).rounded(8).bg(t.raised).items_center()
         .child(Input.new(c.input).flex_1().min_w(0).text_color(t.foreground))
         .child(this.button(t, "mm-send", c.busy ? "…" : "Enviar ↵", cx => c.send(cx)))));
   }

@@ -10,7 +10,7 @@ const esc = encodeURIComponent;
 export class Chat {
   constructor(space, info, email, meta, selection = {}) {
     this.space = space; this.info = info; this.email = email; this.meta = meta;
-    this.selection = selection; this.rooms = []; this.people = []; this.dms = []; this.messages = [];
+    this.selection = selection; this.rooms = []; this.people = []; this.dms = []; this.messages = []; this.asks = [];
     this.input = InputState.new({ placeholder: "Escreva uma mensagem…" });
     this.input.on("submit", (_, cx) => this.send(cx));
     this.scroll = VirtualListScrollHandle.new();
@@ -38,6 +38,8 @@ export class Chat {
     if (!c) throw Error("O mm local não está disponível.");
     if ((this.client && c.account !== this.client.account) || (this.meta?.hub && c.account !== this.meta.hub.account)) throw Error("Este space pertence a outra conta.");
     const hasSpaces = c.features.includes("spaces_v1"), hasChat = c.features.includes("chat_person_v1");
+    // Agents' questions to a person are requests (megamind wiki: contrato-hub.md), not chat text.
+    const asks = c.hub("/me/requests?box=inbox&status=open&limit=50").then(r => r.items.filter(q => q.project_id === project.id), () => []);
     const [rooms, people, convs] = await Promise.all([
       hasSpaces ? c.call("/spaces?project=" + esc(project.id)) : null,
       hasChat ? c.call("/people") : null, hasChat ? c.call("/conversations") : null,
@@ -52,6 +54,7 @@ export class Chat {
     const fresh = to ? (await c.call("/conversations/" + esc(to) + "/messages" + since)).items : [];
     if (this.closed) return;
     const follow = !prior.length || this.scroll.offset().y + this.scroll.viewport_size().height >= this.scroll.content_size().height - 2;
+    this.asks = await asks;
     this.rooms = rooms?.items ?? []; this.people = people?.items ?? []; this.dms = convs?.items.filter(x => x.kind === "dm" && x.handle) ?? [];
     this.messages = prior.concat(fresh).slice(-200);
     this.client = c; this.room = room; this.joined = joined; this.target = to; this.hasSpaces = hasSpaces;
@@ -69,15 +72,22 @@ export class Chat {
     });
   }
 
-  send(cx, approval) {
-    const draft = this.input.value(), body = approval ? "Aprovado." : draft.trim();
-    const to = this.target, reply = approval || this.reply, c = this.client;
-    if (!to || !body) return;
+  // POST /me/requests/{id}/reply: sent -> accepted | declined; accepted -> in_progress | done | failed.
+  answer(cx, ask, status, result) {
+    const c = this.client;
+    this.action(cx, async () => { await c.hub("/me/requests/" + esc(ask.id) + "/reply", "POST", { status, result }); });
+  }
+
+  send(cx) {
+    const draft = this.input.value(), body = draft.trim();
+    const to = this.target, reply = this.reply, c = this.client;
+    if (!body || (!to && !reply?.status)) return;
     this.action(cx, async () => {
-      await c.call("/messages", "POST", { to, body, reply_to: reply?.id });
+      if (reply?.status) await c.hub("/me/requests/" + esc(reply.id) + "/reply", "POST", { status: reply.status === "sent" ? "accepted" : "done", result: body });
+      else await c.call("/messages", "POST", { to, body, reply_to: reply?.id });
       if (this.closed) return;
-      if (!approval && this.input.value() === draft) this.input.set_value("");
-      if (!approval) this.reply = null;
+      if (this.input.value() === draft) this.input.set_value("");
+      this.reply = null;
       this.scroll.scroll_to_bottom();
     });
   }
