@@ -39,7 +39,9 @@ export class Hub {
     if (!this.api || this.email !== cat.email || Date.now() - this.at > 6e4) Object.assign(this, { api: await connect(cat.email), email: cat.email, at: Date.now() });
     if (full) this.fullAt = Date.now();
     this.companies = await Promise.all((cat.companies ?? []).map(async (c) => {
-      const d = { asks: [], people: [], convs: [], ...this.company(c.slug), slug: c.slug, name: c.name || c.slug, me: c.user, error: "" };
+      const d = { asks: [], people: [], convs: [], ...this.company(c.slug), slug: c.slug, name: c.name || c.slug, me: c.user, error: "",
+        // Space Pass: a guest company scoped to one space until expires_at; the hub returns only that space.
+        guest: c.role === "guest" ? c.expires_at || "" : null };
       try {
         const [convs, people, asks] = await Promise.all([this.call(c.slug, "/conversations"), full && this.call(c.slug, "/people"),
           full && this.api("/hub/" + esc(c.slug) + "/me/requests?box=all&limit=30")]);

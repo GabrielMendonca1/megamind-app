@@ -152,7 +152,7 @@ export default class MegamindChat extends View {
     this.rows = 0;
     const body = v_flex().id("mm-list").flex_1().min_h(0).overflow_y_scrollbar().pb(8);
     for (const d of h.companies.filter((d) => this.filter === "all" || d.slug === this.filter)) {
-      body.child(text(12.5, t.muted, d.name).px(16).pt(16).pb(4));
+      body.child(text(12.5, t.muted, d.name + (d.guest != null ? " · guest" + (d.guest && " until " + when(d.guest)) : "")).px(16).pt(16).pb(4));
       if (d.error) body.child(text(12, t.blocked, d.error).px(16).py(4));
       const own = h.asks(d, null).filter((a) => ACTIVE.includes(a.status)), n = own.filter((a) => a.status === "sent").length;
       if (own.length && match("your agents")) body.child(this.row(t, "own-" + d.slug, { icon: this.face(t, 24, "", "agent"), name: "Your agents",
