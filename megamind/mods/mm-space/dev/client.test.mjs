@@ -46,6 +46,15 @@ const a = hub.company(env.slug).asks.find((x) => x.title === "mm review");
 await hub.answer(cx, env.slug, a, "done", "Feito por aqui.");
 await until(async () => { await hub.load(cat, true); return hub.company(env.slug).asks.find((x) => x.id === a.id)?.status === "done"; }, "ask answered");
 
+// Space Pass: invite a guest to a space, list and revoke.
+const { id: space } = await hub.call(env.slug, "/spaces", "POST", { project: "hello-world", name: "Revisão", branch: "main" });
+await until(async () => { await hub.load(cat, false); return hub.company(env.slug).convs.some((c) => c.channel === "space:" + space); }, "space conversation");
+await hub.show(cx, { slug: env.slug, kind: "space", title: "Revisão", with: "space:" + space });
+await hub.invite(cx, env.slug, space, "Convidada", 2);
+assert(hub.pass?.made?.join_url && hub.pass.items.some((p) => p.guest_name === "Convidada"), "pass created: " + JSON.stringify(hub.pass) + hub.error);
+await hub.revoke(cx, env.slug, space, hub.pass.made.pass_id ?? hub.pass.items[0].id);
+assert(hub.pass.items.every((p) => p.status === "revoked"), "pass revoked: " + JSON.stringify(hub.pass.items));
+
 // Events: inbox_open, the way main.js subscribes.
 const events = [];
 const stream = await openEvents(await endpoint(), "inbox_open", (kind, data) => events.push([kind, data]));

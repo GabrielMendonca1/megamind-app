@@ -1,7 +1,7 @@
 """End-to-end test of the mm-space panel against a temporary control plane, hub and mm built
 from the megamind server checkout. Never touches the real ~/.config/megamind.
 
-  PYTHONPATH=~/Projects/megamind-wt/mm-chat-api/e2e/directory GOTOOLCHAIN=go1.26.3 \
+  PYTHONPATH=~/Projects/megamind/e2e/directory GOTOOLCHAIN=go1.26.3 \
     python3 -B megamind/mods/mm-space/dev/e2e.py
 """
 import contextlib, json, os, subprocess, tempfile

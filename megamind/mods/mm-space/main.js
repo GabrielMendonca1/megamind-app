@@ -34,6 +34,9 @@ export default class MegamindChat extends View {
     this.compose = InputState.new({ placeholder: "Write a message…" });
     this.compose.on("submit", (_e, cx) => { const v = this.compose.value(); this.hub.send(cx, v, () => this.compose.value() === v && this.compose.set_value("")); });
     this.scroll = ScrollHandle.new();
+    this.guest = InputState.new({ placeholder: "Guest name" });
+    this.joinUrl = InputState.new({ placeholder: "Paste the Space Pass link" });
+    this.joinUrl.on("submit", (_e, cx) => this.hub.join(cx, this.joinUrl.value().trim(), () => { this.joinUrl.set_value(""); this.joining = false; }));
     if (checking()) return;
     const tick = (cx, full) => { this.hub.cat = shared("mm.catalog"); this.hub.refresh(cx, this.hub.cat, full); this.listen(cx); };
     tick(cx, true);
@@ -89,7 +92,7 @@ export default class MegamindChat extends View {
   row(t, id, o) {
     this.rows++;
     return h_flex().id(id).mx(8).px(8).h(46).gap(10).items_center().rounded(7).cursor_pointer().flex_none()
-      .hover((s) => s.bg(t.hover)).on_click((_e, cx) => { this.compose.set_value(""); this.hub.show(cx, o.open); cx.notify(); }).child(o.icon)
+      .hover((s) => s.bg(t.hover)).on_click((_e, cx) => { this.compose.set_value(""); this.inviting = this.copied = false; this.hub.show(cx, o.open); cx.notify(); }).child(o.icon)
       .child(v_flex().flex_1().min_w(0).gap(1)
         .child(h_flex().gap(6).child(div().flex_1().truncate().when(o.unread, (el) => el.font_semibold()).child(o.name)).child(text(11.5, t.dim, when(o.time))))
         .child(h_flex().gap(6).items_center().child(text(12, o.unread ? t.foreground : t.muted, o.last).flex_1().truncate())
@@ -140,6 +143,23 @@ export default class MegamindChat extends View {
           })))));
   }
 
+  // Members of a space invite guests: a one-time link, valid for a while; active passes can be revoked.
+  passPanel(t, o) {
+    const h = this.hub, space = o.with.slice(6), made = h.pass.made, live = h.pass.items.filter((p) => !["revoked", "expired"].includes(p.status));
+    const ttl = (n, label) => this.button(t, "ttl-" + n, label, (cx) => this.guest.value().trim() && h.invite(cx, o.slug, space, this.guest.value().trim(), n), n === 24);
+    return v_flex().px(14).pb(8).gap(6)
+      .when(!this.inviting, (el) => el.child(h_flex().gap(6).child(this.button(t, "invite", "Invite guest", (cx) => { this.inviting = true; this.guest.focus(); cx.notify(); }))))
+      .when(Boolean(this.inviting), (el) => el.child(h_flex().h(30).px(8).rounded(6).bg(t.raised).items_center().child(Input.new(this.guest).flex_1().text_color(t.foreground)))
+        .child(h_flex().gap(6).items_center().child(text(12, t.muted, "Valid for")).child(ttl(2, "2 h")).child(ttl(24, "1 day")).child(ttl(168, "7 days"))))
+      .when(Boolean(made?.join_url), (el) => el.child(v_flex().p(8).gap(4).rounded(6).border(1).border_color(t.border)
+        .child(text(12, t.muted, "One-time link for " + (made.guest_name ?? "the guest") + ", until " + when(made.expires_at)))
+        .child(h_flex().gap(6).items_center().child(text(12, t.foreground, made.join_url).flex_1().truncate())
+          .child(this.button(t, "copy-pass", this.copied ? "Copied" : "Copy", (cx) => { cx.write_to_clipboard(made.join_url); this.copied = true; cx.notify(); }, true)))))
+      .children(live.map((p) => h_flex().gap(8).items_center().text_size(12.5).child(this.face(t, 18, p.guest_name))
+        .child(div().flex_1().truncate().child(p.guest_name)).child(text(11.5, t.dim, (p.status === "active" ? "until " : "invite until ") + when(p.status === "active" ? p.expires_at : p.invite_expires_at)))
+        .child(this.button(t, "revoke-" + p.id, "Revoke", (cx) => h.revoke(cx, o.slug, space, p.id)))));
+  }
+
   list(t) {
     const h = this.hub, q = this.search.value().trim().toLowerCase(), match = (s) => !q || (s || "").toLowerCase().includes(q);
     const waiting = (d) => d.asks.filter((a) => h.toMe(d, a) && a.status === "sent").length + d.convs.filter((c) => h.unread(c)).length;
@@ -152,7 +172,9 @@ export default class MegamindChat extends View {
     this.rows = 0;
     const body = v_flex().id("mm-list").flex_1().min_h(0).overflow_y_scrollbar().pb(8);
     for (const d of h.companies.filter((d) => this.filter === "all" || d.slug === this.filter)) {
-      body.child(text(12.5, t.muted, d.name + (d.guest != null ? " · guest" + (d.guest && " until " + when(d.guest)) : "")).px(16).pt(16).pb(4));
+      body.child(h_flex().px(16).pr(12).pt(16).pb(4).gap(6).items_center().child(text(12.5, t.muted, d.name).truncate())
+        .when(d.guest != null, (el) => el.child(text(11.5, t.working, "Guest" + (d.guest && " · expires " + when(d.guest)))).child(div().flex_1())
+          .child(this.button(t, "leave-" + d.slug, "Leave", (cx) => h.leave(cx, d.slug)))));
       if (d.error) body.child(text(12, t.blocked, d.error).px(16).py(4));
       const own = h.asks(d, null).filter((a) => ACTIVE.includes(a.status)), n = own.filter((a) => a.status === "sent").length;
       if (own.length && match("your agents")) body.child(this.row(t, "own-" + d.slug, { icon: this.face(t, 24, "", "agent"), name: "Your agents",
@@ -171,6 +193,12 @@ export default class MegamindChat extends View {
         last: newer ? (h.toMe(d, newer) ? "asked: " : "you asked: ") + newer.title : this.preview(d, c) || (p.agents.length ? agents(p.agents.length) : "@" + p.handle),
         open: { slug: d.slug, kind: "dm", title: p.name, with: "@" + p.handle, person: p.handle, project: here(d.slug) } }));
     }
+    body.child(this.joining
+      ? v_flex().child(this.field(t, this.joinUrl, null, this.button(t, "join-go", "Join", (cx) => h.join(cx, this.joinUrl.value().trim(), () => { this.joinUrl.set_value(""); this.joining = false; }), true)))
+        .child(text(12, h.error ? t.blocked : t.dim, h.error || "A Space Pass gives you one space of another company for a while.").px(16))
+      : h_flex().id("mm-join").mx(16).mt(14).gap(6).items_center().cursor_pointer().text_size(12.5).text_color(t.muted).hover((s) => s.text_color(t.foreground))
+        .on_click((_e, cx) => { this.joining = true; h.error = ""; this.joinUrl.focus(); cx.notify(); })
+        .child(svg(ICON("plus")).size(12)).child(h.joined ? "Joined. The space shows up in a moment." : "Join with a Space Pass"));
     if (!this.rows) body.child(text(12.5, t.dim, h.companies.length ? q ? "No one found for “" + q + "”." : "" : h.hint || "No companies in Megamind.").px(16).py(10));
 
     return v_flex().size_full().child(this.header(t, "Megamind"))
@@ -195,6 +223,7 @@ export default class MegamindChat extends View {
         .children((p?.agents ?? []).map((a) => h_flex().pl(44).pr(14).h(24).gap(7).items_center().text_size(12.5)
           .child(svg(ICON("agent")).size(12).text_color(t.muted)).child(div().flex_1().truncate().child(a.note || a.label || "Agent"))
           .child(a.state === "working" ? svg(ICON("spinner")).size(11).text_color(t.working).spin(900) : div().size(7).mx(2).rounded(4).border(1.3).border_color(t[a.state] ?? t.dim))))
+        .when(o.kind === "space" && Boolean(h.pass), (el) => el.child(this.passPanel(t, o)))
         .child(div().h(1).flex_none().bg(t.border))
         .child(v_flex().id("mm-messages").flex_1().min_h(0).px(14).py(8).gap(12).overflow_y_scrollbar().track_scroll(this.scroll).child(div().flex_1())
           .children(items.map((m) => m.title !== undefined ? this.ask(t, d, m) : h_flex().gap(9).items_start().flex_none()

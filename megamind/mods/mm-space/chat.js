@@ -60,8 +60,12 @@ export class Hub {
 
   // o = { slug, kind: "group" | "dm" | "space" | "own", title, with?: channel or "@handle", person?, ask?, project? }
   show(cx, o) {
-    Object.assign(this, { open: o, messages: [], reply: null, error: "" });
-    return cx.spawn(async (cx) => { try { await this.read(); } catch (e) { this.error = e.message; } cx.notify(); });
+    Object.assign(this, { open: o, messages: [], reply: null, error: "", pass: null });
+    return cx.spawn(async (cx) => {
+      try { await Promise.all([this.read(), o.kind === "space" && this.company(o.slug)?.guest == null && this.passes(o.slug, o.with.slice(6)).catch(() => (this.pass = null))]); }
+      catch (e) { this.error = e.message; }
+      cx.notify();
+    });
   }
 
   // Reads (since the last item) only when the conversation moved since the last read.
@@ -91,6 +95,15 @@ export class Hub {
   answer(cx, slug, ask, status, result, done) {
     return this.act(cx, async () => { await this.api("/hub/" + esc(slug) + "/me/requests/" + esc(ask.id) + "/reply", "POST", { status, result }); this.reply = null; done?.(); });
   }
+
+  // Space Pass: one-time invites to a space (members), and joining or leaving one (guests).
+  async passes(slug, space) { this.pass = { space, items: (await this.call(slug, "/spaces/" + esc(space) + "/passes")).items, made: this.pass?.space === space ? this.pass.made : null }; }
+  invite(cx, slug, space, guest_name, ttl_hours) {
+    return this.act(cx, async () => { const r = await this.call(slug, "/spaces/" + esc(space) + "/passes", "POST", { guest_name, ttl_hours }); await this.passes(slug, space); this.pass.made = r; });
+  }
+  revoke(cx, slug, space, id) { return this.act(cx, async () => { await this.call(slug, "/spaces/" + esc(space) + "/passes/" + esc(id), "DELETE"); await this.passes(slug, space); }); }
+  join(cx, join_url, done) { return this.act(cx, async () => { await this.api("/v1/passes/join", "POST", { join_url }); this.joined = true; done(); }); }
+  leave(cx, slug) { return this.act(cx, () => this.api("/v1/passes/" + esc(slug), "DELETE")); }
 
   send(cx, text, done) {
     const o = this.open, r = this.reply, body = text.trim(), d = this.company(o?.slug);
