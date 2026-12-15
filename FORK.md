@@ -44,7 +44,7 @@ dessa instância e não tenta localizá-la ou encerrá-la na inicialização.
 | `src/update.rs` | marca: o pacote macOS se chama `Megamind.app` (`PACKED`, `exe_in` → `Contents/MacOS/Megamind`, teste de assinatura e comentários) ; feed padrão `https://megamind.ogtecnologia.com.br/app-releases` |
 | `src/main.rs`, `src/update.rs`, `src/update/macos.rs`, `distribution/install.sh`, `scripts/install-macos`, `scripts/test_distribution.py`, `src/SKILL.md`, `defaults/AGENTS.md` | substituição no Mac só após a saída do desktop nativo; veja o limite acima |
 | `src/core_bin/cli_link.rs` | marca: o link `~/.local/bin/herdr-app` reconhece `Megamind.app/Contents/MacOS/Megamind` (código e testes) |
-| `assets/icons/Megamind.icns` (antes `Herdr.icns`), `herdr-app.ico`, `herdr-ui-icon-clean.png`, `herdr-ui-icon-clean.svg` | marca: Núcleo 01B (`megamind/prototypes/megamind-seis.html`), símbolo preto de 16 círculos em fundo branco. O SVG do app é a referência para PNG, ICNS e ICO. Nomes `herdr-*` mantidos porque `build.rs`, `src/setup.rs` e os scripts os referenciam |
+| `assets/icons/Megamind.icns` (antes `Herdr.icns`), `herdr-app.ico`, `herdr-ui-icon-clean.png`, `herdr-ui-icon-clean.svg` | marca: Fila (três perfis brancos sobre fundo escuro). `scripts/megamind-icons.py` gera os ícones a partir dos SVGs de `megamind/brand/`, com menos linhas nos tamanhos pequenos. Nomes `herdr-*` mantidos porque `build.rs`, `src/setup.rs` e os scripts os referenciam |
 | `scripts/package`, `scripts/install-macos` | marca: bundle `Megamind.app`, executável `Megamind`, `CFBundleName`/`CFBundleDisplayName` `Megamind`, `CFBundleIdentifier` `br.com.ogtecnologia.megamind`, ícone `Megamind.icns`, textos de permissão |
 | `megamind/macos-permissions/`, `scripts/mac-permissions`, `scripts/mac-sign`, `scripts/package`, `scripts/install-macos`, `defaults/AGENTS.md` | guia opcional de permissões do `mm-onboard` no Mac. O painel flutuante sobre os Ajustes precisa de AppKit; o executável `MacPermissions` é compilado e assinado dentro do bundle, sem API nova no Herdr. Teste no Mac: `megamind/macos-permissions/tests/check target/mm-access` (inclui prévias sem abrir janelas) |
 | `scripts/mac-dmg`, `scripts/mac-notary-test`, `.github/workflows/release.yml` | marca: caminhos `Megamind.app` / `Megamind.dmg` e nome do volume; o destino de upload (feed) não mudou |
@@ -55,7 +55,7 @@ dessa instância e não tenta localizá-la ou encerrá-la na inicialização.
 | `defaults/frame/settings/pages/providers.js`, `mm-api.js`, `providers.svg` | Providers lista contas do Agent pelo `mm` local (`agent_providers_v1`); sem credenciais, alterações ou consulta a provedores. |
 | `defaults/frame/settings/main.js`, `pages/updates.js`, `component-updates.js`, `scripts/settings.test.ts`, `src/mods/render_tests.rs` | Updates reúne Desktop, mm e Agent. O Desktop usa o updater nativo nas releases. mm usa o instalador oficial com SHA-256 fixado (revisar o script antes de trocar o hash); Agent usa o wrapper oficial e a tag de `active.json` |
 | `defaults/frame/welcome/main.js` | título "Bem-vindo ao Megamind" (o login virou o mod `mm-onboard`) |
-| `defaults/frame/welcome/herdr.png` | Núcleo 01B no welcome e nas novidades; mesma imagem de `megamind/mods/mm-projects/megamind.png` (nome mantido: outros mods o referenciam) |
+| `defaults/frame/welcome/herdr.png` | Fila compacta nas boas-vindas, nos ajustes e nas novidades; mesma imagem de `megamind/mods/mm-projects/megamind.png` (nome mantido: outros mods o referenciam) |
 | `megamind/mods/*` | mods do Megamind (fonte). `scripts/megamind-sync` copia para `defaults/mods` antes do build; `scripts/megamind-dev` exige `HERDR_APP_HOME` de teste inicializado, recusa o perfil real e para quando o manifesto instalado muda |
 | `.github/workflows/release.yml` | build no Mac do Gabriel (runner `megamind-mac`) e no Windows de `vars.WINDOWS_RUNNER`; roda `scripts/megamind-sync` antes do build (os mods do Megamind sempre saem atualizados); publica Mac e Windows no feed do megamind-cloud por scp (usuário `appreleases`, secret `APP_RELEASES_SSH_KEY`, variável `APP_RELEASES_HOST`); sem Linux; não espera o `ci.yml` |
 | `distribution/install.sh`, `install.ps1` | endereço padrão do feed do Megamind |
@@ -67,11 +67,17 @@ dessa instância e não tenta localizá-la ou encerrá-la na inicialização.
 | `defaults/layouts/main.json` | bloco `megamind` (mod `mm-projects`) entre Spaces e Agents; coluna `space-side` (mod `mm-space`, 300 px) à direita; `tabs-row` com o botão `mm-space-toggle` no fim das abas; `work-bottom` com 32 px e o bloco `usage` (mod `mm-usage`, uso das contas Claude e Codex); `min` em `megamind` (38) e `agents` (40) para um divisor não cobrir o título de um bloco recolhido |
 | `src/mods.rs` | em `#[cfg(test)]`, `readTextFile` roda síncrono (sem `std::thread::spawn`) para mods do `main.json` não acordarem o `TestScheduler` do GPUI de outra thread; produção inalterada |
 | `src/window.rs`, `src/window/stack_drag.rs` | somente na coluna `sidebar-lists` com `spaces`, `megamind` e `agents` nessa ordem, um divisor arrastado além do mínimo de um bloco empurra os blocos seguintes (pilha) em vez de parar ou cobrir um bloco recolhido; em `window.rs` só `mod stack_drag;` e uma linha em `drag_to`. Pares com espaço seguem o arraste do upstream |
-| `defaults/mods/sheet-side/main.js`, `megamind.svg` | o + de Spaces abre `mm-new-space` em vez de `space.new`; a marca da busca não tem fundo e segue a cor do tema; clicar em "Agents" recolhe o bloco `agents` até o título (`foldAgents`) |
+| `defaults/mods/sheet-side/main.js`, `megamind.svg` | o + de Spaces abre `mm-new-space` em vez de `space.new`; a marca Fila da busca não tem fundo e segue a cor do tema; clicar em "Agents" recolhe o bloco `agents` até o título (`foldAgents`) |
 | `defaults/mods/sheet-side/spaces.js` | `people()`: uma linha de bolinhas com as iniciais de quem está em cada space, embaixo dele, lidas de `shared("space.people")` (publicado por `mm-projects`); o `+` no fim abre o popup de `mm-space` que confirma o destino antes de copiar um link de convidado de 1 dia (`props.share`) |
 | `defaults/AGENTS.md`, `src/SKILL.md` | instruções das contas, painel e atualizações do fork |
 | `scripts/windows-runner-setup.ps1` | prepara o runner Windows próprio |
 | `.github/workflows/ci.yml`, `scripts/megamind-regression.mjs`, `src/mods/render_tests.rs` | verificação das cópias e regressões de isolamento, popup, consumo e catálogo parcial |
+
+## Marca do Desktop
+
+A matriz é **Fila** em `megamind/brand/bloco/simbolo/bloco-branco.svg`. Os nomes `bloco-*` foram mantidos no kit. As versões `fila-medio.svg` e `fila-compacto.svg` preservam os três perfis em tamanhos menores. Spectrum é arte de apoio, não ícone do app.
+
+Para regenerar os ícones: `uv run scripts/megamind-icons.py`, depois `scripts/megamind-sync` e `scripts/megamind-sync --check`. Versione os arquivos gerados. O build usa esses arquivos diretamente, sem depender de Python para renderizar as imagens.
 
 ## Validação do fork
 
