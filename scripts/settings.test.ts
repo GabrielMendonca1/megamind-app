@@ -170,6 +170,24 @@ for (const name of ["aurora", "iris", "dune"]) {
   });
 }
 
+for (const name of ["white-paper", "dune", "lilac", "sakura", "deep-black", "carbon"]) {
+  test(`MM ${name}: readable terminal, sidebar, selection and action colors`, async () => {
+    const { colors: c, ansi, background, foreground, selection, cursor } =
+      await Bun.file(new URL(`../defaults/themes/mm-${name}.json`, import.meta.url)).json();
+    expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio(foreground, selection)).toBeGreaterThanOrEqual(4.5);
+    // ANSI 0 is black, also used as a background on dark terminals.
+    for (const ink of [cursor, ...ansi.slice(1)]) expect(contrastRatio(ink, background)).toBeGreaterThanOrEqual(4.5);
+    for (const surface of [c.chrome, c.canvas, c.hover, c.selected, c.raised, c.popover]) {
+      for (const ink of [c.foreground, c.muted, c.dim, c.megamind, c.accent, c.done, c.working, c.blocked]) {
+        expect(contrastRatio(ink, surface)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    expect(contrastRatio(c.solid, c.solid_foreground)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(c.accent, c.accent_foreground)).toBeGreaterThanOrEqual(4.5);
+  });
+}
+
 test("Import JSON creates a theme without changing the layout or replacing an existing file", async () => {
   resetDisk(null);
   const contents = await Bun.file(new URL("../defaults/themes/mm-iris.json", import.meta.url)).text();
