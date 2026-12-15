@@ -2,7 +2,7 @@
 // project (the shown one first), else open a new one; start pi there with mm's env.
 import { run, spaces, shared, notify, window as appWindow } from "herdr";
 
-import { binding, pathKey as norm } from "./binding.js";
+import { binding, pathKey as norm, spaceKey } from "./binding.js";
 const inside = (dir, root) => Boolean(root) && (norm(dir) + "/").startsWith(norm(root) + "/");
 
 export function projectOf(space, slug) {
@@ -11,7 +11,7 @@ export function projectOf(space, slug) {
 }
 
 function argv(env) {
-  const vars = Object.entries(env ?? {}).filter(([k]) => /^MEGAMIND_[A-Z_]+$/.test(k));
+  const vars = Object.entries(env ?? {}).filter(([k]) => k !== "MEGAMIND_SPACE" && /^MEGAMIND_[A-Z_]+$/.test(k));
   if (appWindow()?.platform !== "windows") return ["env", ...vars.map(([k, v]) => k + "=" + v), "pi"];
   // cmd's set takes the rest of the line literally; quotes keep spaces and & in the value.
   return ["cmd.exe", "/d", "/s", "/c", vars.map(([k, v]) => `set "${k}=${String(v).replace(/"/g, "")}"&& `).join("") + "pi"];
@@ -23,7 +23,9 @@ export function openInbox(ev) {
   const here = local.filter(s => {
     if (s.machine) return false;
     const m = binding(s, cat, records, local);
-    return !m?.noCheckout && (project ? m?.company === ev.company && m.project === project : inside(ev.cwd, s.folder));
+    // A project request has no space ID. Do not send its agent to a shared audience.
+    if (m?.hub || m?.noCheckout || records?.[spaceKey(cat?.account, s.id)]?.hub) return false;
+    return (project ? m?.company === ev.company && m.project === project : inside(ev.cwd, s.folder));
   });
   const space = here.find((s) => s.active) ?? here[0], name = (ev.title || "pedido").slice(0, 60);
   if (space) run("tab.new", { space: space.id, name, folder: space.folder || ev.cwd, argv: argv(ev.env), focus: false });

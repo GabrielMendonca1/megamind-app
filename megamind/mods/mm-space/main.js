@@ -2,6 +2,7 @@ import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, Input, InputState, ScrollHandle } from "gpui-base";
 import { run, theme, shared, setShared, checking, spaces, closeOverlay, props } from "herdr";
 import { destination, shareSpace } from "./share.js";
+import { SpaceWork } from "./work.js";
 import { Hub, ACTIVE } from "./chat.js";
 import { endpoint, signedOut } from "./api.js";
 import { openEvents } from "./events.js";
@@ -29,7 +30,8 @@ function when(iso) {
 
 export default class MegamindChat extends View {
   init(initial, cx) {
-    const popup = props()?.share ? props() : initial;
+    const popup = props()?.share || props()?.work ? props() : initial;
+    if (popup?.work) { this.work = new SpaceWork(popup.work, cx); return; }
     if (popup?.share) return this.initShare(popup);
     this.hub = new Hub((account) => {
       this.filter = account && localStorage.getItem("filter:" + account) || "all";
@@ -50,7 +52,7 @@ export default class MegamindChat extends View {
     cx.timer.every(1000, (cx) => this.hub.outbox?.items?.some((o) => o.send_at) && cx.notify()); // countdowns
   }
 
-  async close() { this.closed = true; this.stream?.close?.(); }
+  async close() { this.work?.close(); this.closed = true; this.stream?.close?.(); }
 
   // A separate view, without a Hub. Opening it must never create a guest pass.
   initShare(props) {
@@ -327,6 +329,7 @@ export default class MegamindChat extends View {
 
   render() {
     const t = theme();
+    if (this.work) return this.work.render(t);
     if (this.share) return this.shareView(t);
     if (!checking() && this.hub.account && shared("mm.catalog")?.account !== this.hub.account) this.hub.reset(null);
     return v_flex().id("mm-space").size_full().when(!props()?.desk, el => el.bg(t.chrome)).text_color(t.foreground).text_size(props()?.desk ? 12 : 13).child(this.hub.open ? this.conversation(t) : this.list(t));

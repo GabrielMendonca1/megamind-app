@@ -10,7 +10,8 @@ A customização do Megamind fica nos mods. Fora deles, o app acompanha o upstre
 
 ## Próxima correção
 
-- **Spaces | Shared** alterna a lista de trabalho e os spaces da empresa, por ID, como em `spaces_list`. O total de agentes por membro, projeto e branch pode coincidir entre spaces. O clique seleciona o workspace vinculado ou pede confirmação para entrar e abrir um terminal local. Sem checkout, oferece a pasta pessoal, sem associá-la ao projeto para pedidos de agentes. Conversas continuam no painel Megamind.
+- **Spaces | Shared** alterna a lista de trabalho e os spaces da empresa, por ID, como em `spaces_list`. O clique seleciona o workspace vinculado ou pede confirmação para entrar e abrir um terminal local. Sem checkout, oferece a pasta pessoal, sem associá-la ao projeto para pedidos de agentes. Conversas continuam no painel Megamind.
+- **Shared → Work** mostra aos membros os agentes do space, o objetivo compartilhado e as tarefas em andamento ou bloqueadas. Requer `space_sessions_v1` no mm e no hub e um Agent compatível. Novos terminais de um checkout vinculado recebem o destino exato. Em terminais antigos, abra uma nova aba. Nem pasta nem branch determinam o destino. O Agent atualiza o resumo com `space_work`; não há cópia automática de tarefas pessoais.
 
 ## Desktop 0.3.1
 

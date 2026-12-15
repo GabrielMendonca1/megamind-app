@@ -6,7 +6,8 @@ import { host, theme } from "herdr";
 import { find, textOf } from "gpui-kit";
 import Projects from "../main.js";
 import NewSpace from "../../mm-new-space/main.js";
-import { projectOf } from "../../mm-space/inbox.js";
+import Chat from "../../mm-space/main.js";
+import { openInbox, projectOf } from "../../mm-space/inbox.js";
 import { SpaceList } from "../../../../defaults/mods/sheet-side/spaces.js";
 import SheetSide from "../../../../defaults/mods/sheet-side/main.js";
 import { spaceKey } from "../binding.js";
@@ -47,13 +48,6 @@ async function open(user) {
   mm.companies = [team("team", { user, enrolled: true, role: "member" })];
   Object.assign(host, { spaces: [], runs: [], overlays: [], shared: {}, props: { desk: true }, home: "/local" });
   cx = makeCx();
-  const after = cx.timer.after;
-  cx.timer.after = (ms, fn) => {
-    if (ms === 100 && host.runs.at(-1)?.[0] === "space.new" && !host.spaces.some(s => s.id === "added")) {
-      host.spaces.push({ id: "added", ...host.runs.at(-1)[1] });
-    }
-    after(ms, fn);
-  };
   sidebar = Object.create(SpaceList.prototype);
   catalog = new Projects();
   catalog.init({ desk: true }, cx);
@@ -92,7 +86,7 @@ test("one row per hub ID in both directions, including my own; no agent notes or
     assert.deepEqual(rows().slice(1).map(r => r.id), ["team-team-one", "team-team-two"]);
     assert.match(textOf(rows().find(r => r.id === "team-team-" + theirs)), /Join/);
     assert.doesNotMatch(textOf(rows().find(r => r.id === "team-team-" + mine)), /Chat|Join/);
-    assert.equal(host.shared["mm.teamSpaces"].rows[0].agentCount, 1);
+    assert.equal(host.shared["mm.teamSpaces"].rows[0].agentCount, 0); // no guesses on an older hub
     assert.doesNotMatch(JSON.stringify(host.shared["mm.teamSpaces"]), /not public/);
     assert.doesNotMatch(JSON.stringify(rows()), /hash.svg/);
   }
@@ -226,4 +220,62 @@ test("the normal Only me creation flow keeps its project and starts pi without j
   assert.deepEqual(host.runs, [["space.new", { name: "Mine", folder: "/repo", argv: ["pi"] }]]);
   assert.equal(host.shared["mm.spaces"][spaceKey("account-ana", "added")].shared, false);
   assert.equal(calls.some(s => s.startsWith("POST")), false);
+});
+
+const sessionsV1 = "space_sessions_v1";
+const first = "abcdefghijklmno", second = "1234567890abcde";
+
+test("Work is member-only, in memory, and clears immediately on loss of membership", async () => {
+  rooms = [room(first, "ana"), room(second, "ben")];
+  rooms[0].sessions = [{ label: "agent", owner_name: "Ana", goal: "Ship safely", tasks: [{ title: "Verify packages", state: "working" }, { title: "Wait for review", state: "blocked" }, { title: "Old task", state: "done" }] }];
+  await open("ana");
+  assert.equal(find(rows()[1], "work-team-team-" + first), null);
+  mm.companies[0].features = mm.status.features = [sessionsV1];
+  await refresh(); await cx.settle();
+  assert.equal(find(rows()[2], "work-team-team-" + second), null);
+  find(rows()[1], "work-team-team-" + first).click({}, { stop_propagation() {} });
+  host.props = host.overlays.at(-1).props;
+  const dialog = new Chat(); dialog.init({}, cx); await cx.settle();
+  assert.match(textOf(dialog.render(cx)), /Ship safely.*Open tasks · 2.*Working.*Verify packages.*Blocked.*Wait for review/);
+  assert.doesNotMatch(textOf(dialog.render(cx)), /Old task/);
+  assert.doesNotMatch(JSON.stringify(host.shared), /Ship safely|Verify packages/);
+  rooms[0].members = []; await refresh();
+  assert.doesNotMatch(textOf(dialog.render(cx)), /Ship safely|Verify packages/);
+  assert.equal(dialog.work.sessions, null);
+});
+
+
+test("a project-only request never inherits a workspace or accepts an injected Space hint", async () => {
+  mm.projects.team[0].folder = "/work";
+  await open("ana");
+  const account = "account-ana";
+  host.spaces = [{ id: "a", name: "Work", active: true, folder: "/work" }];
+  host.shared["mm.spaces"] = { [spaceKey(account, "a")]: { account, company:"team", project:"site", folder:"/work", hub:{ account, id:first } } };
+  openInbox({ company: "team", cwd: "/work", target: "project:site", env: { MEGAMIND_SPACE: "team:" + first } });
+  assert.equal(host.runs.at(-1)[0], "space.new");
+  assert.doesNotMatch(JSON.stringify(host.runs), /MEGAMIND_SPACE/);
+});
+
+test("the Work poll drops stale snapshots on expiry, foreign company and account change in flight", async () => {
+  rooms = [room(first, "ana"), room(second, "ana")];
+  await open("ana");
+  mm.status.features = [sessionsV1];
+  await refresh(); assert.equal(find(rows()[1], "work-team-team-" + first), null);
+  mm.companies[0].features = [sessionsV1];
+  await refresh();
+  rooms[0].sessions = [{ goal: "First" }];
+  rooms[1].sessions = [{ goal: "Second" }];
+  find(rows()[2], "work-team-team-" + second).click({}, { stop_propagation() {} });
+  host.props = host.overlays.at(-1).props;
+  const dialog = new Chat(); dialog.init({}, cx); await cx.settle();
+  const text = () => textOf(dialog.render(cx));
+  assert.match(text(), /Second/); assert.doesNotMatch(text(), /First/);
+  rooms[1].sessions = []; await cx.tick(10000);
+  assert.match(text(), /No active agents/);
+  rooms[1].sessions = [{ goal: "Never show" }]; rooms[1].company = "other";
+  await cx.tick(10000); assert.match(text(), /Could not verify/);
+  rooms[1].company = "team"; beforeDetail = () => { mm.status.account.id = "account-ben"; };
+  await cx.tick(10000); assert.doesNotMatch(text(), /Never show/);
+  assert.equal(dialog.work.sessions, null);
+  assert.doesNotMatch(JSON.stringify(host.shared), /Never show/);
 });

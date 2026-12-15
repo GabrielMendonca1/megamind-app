@@ -64,7 +64,7 @@ export class TeamSpace {
     this.ready = true;
   }
 
-  async open(cx, launch) {
+  async open(launch) {
     const t = this.target, s = this.space;
     const verify = () => {
       if (!this.ready || !this.current()) throw Error(changed);
@@ -104,8 +104,7 @@ export class TeamSpace {
       if (!this.local.confirmed) setShared("mm.spaces", { ...shared("mm.spaces"), [spaceKey(t.account, id)]: record });
       run("space.select", { id });
     } else {
-      const error = await launch(cx, { machine: "", name: s.name.trim(), folder }, record, () => shared("mm.catalog")?.account === t.account && shared("mm.sessionChanged") === t.session);
-      if (error) return error;
+      return launch({ machine: "", name: s.name.trim(), folder }, record, () => shared("mm.catalog")?.account === t.account && shared("mm.sessionChanged") === t.session);
     }
     setShared("mm.teamChanged", Date.now());
     return "";

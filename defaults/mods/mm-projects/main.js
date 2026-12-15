@@ -315,6 +315,8 @@ export default class MegamindProjects extends View {
   // Shared is the same company list as the agents' spaces_list, independent
   // of local folders and aliases. Never collapse distinct IDs on one branch.
   publishSpaces(bindings) {
+    const feature = "space_sessions_v1";
+    const capable = this.status?.signed_in && this.status.account?.id === this.account && this.status.features?.includes(feature);
     const people = {}, rows = [], linked = new Map(), seen = new Set();
     const key = (slug, project, id) => JSON.stringify([slug, project, id]);
     for (const [id, m] of bindings) {
@@ -332,14 +334,15 @@ export default class MegamindProjects extends View {
         const identity = JSON.stringify([c.slug, h.id]);
         if (seen.has(identity)) continue;
         seen.add(identity);
-        const joined = h.members.some(x => x.id === c.user);
+        const joined = h.members.some(x => x.id === c.user && x.role !== "guest");
         const faces = this.faces(h, c.user);
         const ids = joined && linked.get(key(c.slug, h.project_id, h.id));
         if (ids) for (const id of ids) people[id] = faces;
         // Only a count, never agent notes, messages or local paths.
-        const agentCount = h.members.reduce((n, m) => n + (m.agents?.length ?? 0), 0);
+        const exact = capable && c.features?.includes(feature);
+        const agentCount = exact ? h.members.reduce((n, m) => n + (m.agents?.length ?? 0), 0) : 0;
         rows.push({ slug: c.slug, user: c.user, id: h.id, project: h.project_id, name: h.name, branch: h.branch,
-          joined, faces, agentCount, localId: ids?.length === 1 ? ids[0] : null });
+          work: !!(joined && exact), joined, faces, agentCount, localId: ids?.length === 1 ? ids[0] : null });
       }
     }
     this.publish("space.people", people);

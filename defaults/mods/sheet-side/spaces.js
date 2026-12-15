@@ -628,11 +628,12 @@ export class SpaceList {
         section = c.slug;
         rows.push(div().flex_none().px(8).py(4).text_size(11).text_color(t.muted).truncate().child(company));
       }
+      const target = { account: team.account, session: team.session, slug: s.slug, user: s.user, id: s.id, project: s.project };
       const key = `team-${s.slug}-${s.id}`, action = s.joined ? "Open" : "Join";
       const sp = local.find(w => !w.machine && w.id === s.localId);
       if (sp?.active) this.activeAt = rows.length;
       const alias = sp && sp.name !== s.name ? ` · Local: ${sp.name}` : "";
-      const activity = s.agentCount ? ` · ${s.agentCount} agent${s.agentCount === 1 ? "" : "s"} on this project and branch` : "";
+      const activity = s.agentCount ? ` · ${s.agentCount} agent${s.agentCount === 1 ? "" : "s"} in this space` : "";
       const hint = `${company} / ${s.project} · ${s.branch} — ${s.name}${alias}${activity}`;
       const color = (sp && colors[sp.id]) || PALETTE[[...key].reduce((n, ch) => n + ch.charCodeAt(0), 0) % PALETTE.length][0];
       const emoji = EMOJI.exec(s.name)?.[0];
@@ -645,7 +646,7 @@ export class SpaceList {
           if (sp && live.rows.some(r => r.slug === s.slug && r.id === s.id && r.user === s.user && r.localId === sp.id)) {
             run("space.select", { id: sp.id });
           } else openOverlay({ mod: "mm-new-space", kind: "dialog", width: 430, height: 300,
-            props: { team: { account: team.account, session: team.session, slug: s.slug, user: s.user, id: s.id, project: s.project } } });
+            props: { team: target } });
         })
         .child(h_flex().gap(9).items_center().child(this.spaceMark(s.name, markFill(t, color)))
           .child(div().flex_1().min_w(0).truncate().text_color(sp?.active ? t.foreground : t.muted).child(emoji ? s.name.slice(emoji.length).trimStart() : s.name))
@@ -655,7 +656,13 @@ export class SpaceList {
             .rounded_full().flex().items_center().justify_center().text_size(8).font_semibold().bg(p.color).text_color(p.fg).child(p.initials)))
           .when(s.faces.length > 3, el => el.child(`+${s.faces.length - 3}`))
           .child(div().flex_1().min_w(0).truncate().child(`${s.project} · ${s.branch}`))
-          .when(s.agentCount > 0, el => el.child(svg("icons/pi.svg").size(11).text_color(t.muted)).child(String(s.agentCount)))));
+          .when(s.work, el => el.child(h_flex().id(`work-${key}`).role("button").accessibility_label("Space activity")
+            .tooltip("Agents, shared goals and open tasks").px(5).h(20).gap(4).items_center().cursor_pointer().hover(h => h.bg(t.raised))
+            .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => {
+              cx.stop_propagation();
+              openOverlay({ mod: "mm-space", kind: "dialog", width: 480, height: 430, props: { work: target } });
+            }).child("Work · " + s.agentCount)))
+          .when(!s.work && s.agentCount > 0, el => el.child(svg("icons/pi.svg").size(11).text_color(t.muted)).child(String(s.agentCount)))));
     }
     return rows;
   }

@@ -72,6 +72,8 @@ dessa instância e não tenta localizá-la ou encerrá-la na inicialização.
 | `defaults/AGENTS.md`, `src/SKILL.md` | instruções das contas, painel e atualizações do fork |
 | `scripts/windows-runner-setup.ps1` | prepara o runner Windows próprio |
 | `.github/workflows/ci.yml`, `scripts/megamind-regression.mjs`, `src/mods/render_tests.rs` | verificação das cópias e regressões de isolamento, popup, consumo e catálogo parcial |
+| `src/window/workspace.rs`, `src/window/workspace_test.rs`, `src/window.rs`, `src/mods.rs`, `src/hc.rs` | Só o lançamento nativo conhece o ID local antes de iniciar o shell e cobre também `tab.new`, `pane.split` e `terminal.open`. O adaptador privado de `mm-new-space` usa o lançamento normal, passa `MEGAMIND_SPACE` no `env` de `terminal.run` e devolve o ID confirmado. Sem comando, API compartilhada, modelo, configuração de shell ou mudança de herdr-core. |
+| `defaults/mods/sheet-side/spaces.js`, `megamind/mods/mm-space/work.js` | **Work** consulta a atividade autorizada do space em memória. Não usa o quadro do projeto nem persiste metas e tarefas. |
 
 ## Marca do Desktop
 
