@@ -1404,6 +1404,7 @@ fn megamind_offline_catalog_and_share_popup(cx: &mut TestAppContext) {
     let staged = Staged::new();
     for (entry, props, setup, label) in [
         ("mods/mm-projects", json!({}), Some("this.companies = [{slug:'team'}]; this.projects = {}; this.error = 'Offline';"), "Try again"),
+        ("mods/mm-space", json!({}), Some("this.hub.companies = [{slug:'team',name:'Team',me:'me',asks:[],convs:[],people:[{id:'u',handle:'ana',name:'Ana'}]}];"), "@ana"),
         ("mods/mm-space", json!({"share":"s1"}), None, "Could not share"),
         ("mods/mm-usage", json!({"menu":"anthropic"}), None, "Claude accounts"),
     ] {

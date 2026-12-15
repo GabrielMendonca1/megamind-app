@@ -268,7 +268,7 @@ export default class MegamindChat extends View {
       }).sort((a, b) => b.time.localeCompare(a.time) || a.p.name.localeCompare(b.p.name));
       for (const { p, c, newer, waiting, time } of people) body.child(this.row(t, "p-" + d.slug + p.handle, {
         icon: this.face(t, 24, p.name, null, p.online), name: p.name, time, unread: h.unread(c, d.slug) || waiting,
-        last: newer ? (h.toMe(d, newer) ? "asked: " : "you asked: ") + newer.title : this.preview(d, c) || (p.agents.length ? agents(p.agents.length) : "@" + p.handle),
+        last: newer ? (h.toMe(d, newer) ? "asked: " : "you asked: ") + newer.title : this.preview(d, c) || (p.agents?.length ? agents(p.agents.length) : "@" + p.handle),
         open: { slug: d.slug, kind: "dm", title: p.name, with: "@" + p.handle, person: p.handle, project: here(d.slug) } }));
     }
     body.child(this.joining
@@ -297,7 +297,7 @@ export default class MegamindChat extends View {
     if (h.fresh) { h.fresh = false; this.scroll.scroll_to_item(items.length); }
     const note = o.kind === "own" && !h.reply && "Answer with the buttons on each request.";
     return v_flex().size_full()
-      .child(this.header(t, o.title, [d?.name, p?.online && "online", p?.agents.length && agents(p.agents.length)].filter(Boolean).join(" · "),
+      .child(this.header(t, o.title, [d?.name, p?.online && "online", p?.agents?.length && agents(p.agents.length)].filter(Boolean).join(" · "),
         (_e, cx) => { h.open = h.reply = null; cx.notify(); }))
       .child(stop(v_flex().flex_1().min_h(0))
         .children((p?.agents ?? []).map((a) => h_flex().pl(44).pr(14).h(24).gap(7).items_center().text_size(12.5)
