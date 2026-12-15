@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { starterTheme, themeFile } from "../defaults/frame/settings/pages/theme-import.js";
 
 const source = (name: string) => Bun.file(new URL(`../defaults/themes/mm-${name}.json`, import.meta.url)).text();
-for (const n of ["iris", "aurora", "dune"]) {
+for (const n of ["iris", "aurora", "dune", "white-paper", "lilac", "sakura", "deep-black", "carbon"]) {
   test(`import a copy of ${n} without changing its colors`, async () => {
     const text = await source(n);
     const copy = themeFile(`C:\\Downloads\\My ${n}.json`, text, []);

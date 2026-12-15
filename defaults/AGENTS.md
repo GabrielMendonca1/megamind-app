@@ -516,7 +516,9 @@ layout's look and a block can differ:
 - `themes/<name>.json`: `{ "background", "foreground", "selection",
   "cursor"?, "ansi": [16 colors], "colors"?: {...} }`, all `#rrggbb`; panel
   colors are derived from these, `colors` overrides them. Herdr ships
-  `atom-one-dark`, `mm-aurora`, `mm-iris` (dark) and `mm-dune` (light).
+  `atom-one-dark`, `mm-aurora`, `mm-carbon`, `mm-deep-black`, `mm-iris` (dark)
+  and `mm-dune`, `mm-lilac`, `mm-sakura`, `mm-white-paper` (light).
+  MM Dune updates only if the installed file still matches the shipped original.
   Settings → Look → Theme → Copy template starts a theme with the current
   terminal and logo colors. Save it under a new `.json` name. Import JSON copies
   a personal or downloaded file into `themes/` without overwriting a theme

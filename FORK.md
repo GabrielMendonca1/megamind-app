@@ -39,7 +39,7 @@ dessa instância e não tenta localizá-la ou encerrá-la na inicialização.
 |---|---|
 | `Cargo.toml`, `Cargo.lock`, `justfile`, `scripts/release-tag`, `scripts/test_distribution.py`, `README.md`, `CHANGELOG.md` | versão e tags próprias do Desktop, instruções de instalação e histórico do fork |
 | `FORK.md`, `PRODUCT.md`, `.github/workflows/upstream-sync.yml` | este fork (`PRODUCT.md`: o que é o Megamind, para quem; lido pelo skill de design impeccable) |
-| `defaults/themes/mm-*.json`, `src/settings.rs` | Aurora, Iris e Dune; apenas dados nas listas existentes de temas distribuídos |
+| `defaults/themes/mm-*.json`, `src/settings.rs`, `src/settings/shipped/mm-dune-0.2.1.json` | oito temas MM; Dune recebe a revisão somente sobre o arquivo original, sem substituir edições pessoais |
 | `defaults/frame/settings/pages/look.js`, `theme-import.js`, `scripts/settings.test.ts`, `scripts/theme-import.test.ts`, `defaults/AGENTS.md` | importação de temas JSON no seletor existente |
 | `src/update.rs` | marca: o pacote macOS se chama `Megamind.app` (`PACKED`, `exe_in` → `Contents/MacOS/Megamind`, teste de assinatura e comentários) ; feed padrão `https://megamind.ogtecnologia.com.br/app-releases` |
 | `src/main.rs`, `src/update.rs`, `src/update/macos.rs`, `distribution/install.sh`, `scripts/install-macos`, `scripts/test_distribution.py`, `src/SKILL.md`, `defaults/AGENTS.md` | substituição no Mac só após a saída do desktop nativo; veja o limite acima |

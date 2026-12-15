@@ -267,7 +267,7 @@ export const lookPage = {
             .accessibility_label(label)
             .aria_selected(on)
             .tooltip(label)
-            .w(90)
+            .w(name.startsWith("mm-") ? 114 : 90)
             .on_click((_e, cx) => {
               run("app.theme", { name });
               cx.notify();
