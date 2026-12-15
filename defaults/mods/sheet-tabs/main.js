@@ -224,7 +224,9 @@ export default class Tabs extends View {
     const active = shown.findIndex(tab => tab.active);
     const selected = shown[active]?.id;
     const allPanes = panes();
-    const root = layout(), sidebar = findNode(root, SIDEBAR.id), w = window();
+    // The Megamind desk has a separate title bar, above a square tab strip.
+    const desk = props()?.desk === true;
+    const root = layout(), sidebar = findNode(root, SIDEBAR.id), w = desk ? null : window();
     rememberWidth(root, sidebar);
     this.syncSidebar(sidebar);
     // With the sidebar gone the sheet would touch the window's edge: give it the same margin as on the right.
@@ -244,10 +246,10 @@ export default class Tabs extends View {
     const windows = w?.platform === "windows";
     const rowWidth = (this.rowWidth ?? Infinity) / settings().zoom;
     const captions = w?.buttons ? 3 * (windows ? 28 : 22) + 2 * 8 + 16 : 0;
-    const restore = sidebar?.hidden ? 28 : 0;
+    const restore = !desk && sidebar?.hidden ? 28 : 0;
     const compact = rowWidth - Math.max(11, lightsPadding) - 12 - captions - restore - 28 < 90;
-    const left = Math.max(compact ? 4 : 11, lightsPadding);
-    const right = compact ? 4 : 12;
+    const left = desk ? 0 : Math.max(compact ? 4 : 11, lightsPadding);
+    const right = desk ? 0 : compact ? 4 : 12;
     const captionWidth = w?.buttons && compact ? 3 * 20 + 2 * 4 : captions;
     const tabRoom = rowWidth - left - right - restore - captionWidth - 28;
     // Keep room for the active tab before giving any of it to the panels.
@@ -265,7 +267,7 @@ export default class Tabs extends View {
     // A full-screen program that paints its own background (black, say) fills the sheet under the
     // active tab: the tab takes that color too, so it still reads as part of the sheet.
     const onSheet = allPanes.filter(p => p.tab === selected);
-    const sheetColor = (onSheet.find(p => p.zoomed) ?? (onSheet.length === 1 ? onSheet[0] : null))?.program_background ?? null;
+    const sheetColor = desk ? null : (onSheet.find(p => p.zoomed) ?? (onSheet.length === 1 ? onSheet[0] : null))?.program_background ?? null;
     const sheetInk = sheetColor && inkOn(sheetColor);
     const closeInk = sheetColor && mix(sheetColor, sheetInk, 0.78);
     const foot = side => svg(`mods/sheet-tabs/foot-${side}.svg`).size(9).absolute().bottom(0).text_color(sheetColor ?? t.background);
@@ -276,9 +278,11 @@ export default class Tabs extends View {
       const programSheet = c.active && sheetColor;
       const ink = c.active ? sheetInk ?? t.foreground : t.muted;
       const squeeze = c.active && narrowTab;
-      const tab = h_flex().id(`tab-${c.id}`).h(TAB_HEIGHT).px(squeeze ? 4 : 13).gap(squeeze ? 4 : 7).rounded_t(9).items_center().flex_none().text_size(12.5)
-        .when(c.active, el => el.bg(sheetColor ?? t.background).font_medium()
-          .when(Number.isFinite(tabWidth), tab => tab.max_w(Math.max(0, tabWidth - (compact ? 0 : 18))).tooltip(name)))
+      const tab = h_flex().id(`tab-${c.id}`).h(TAB_HEIGHT).px(squeeze ? 4 : 13).gap(squeeze ? 4 : 7).rounded_t(desk ? 0 : 9).items_center().flex_none().text_size(12.5)
+        .when(desk, el => el.border_r(1).border_color(t.border))
+        .when(c.active, el => el.bg(desk ? t.selected : sheetColor ?? t.background).font_medium()
+          .when(desk, tab => tab.border(1).border_color(t.accent))
+          .when(Number.isFinite(tabWidth), tab => tab.max_w(Math.max(0, tabWidth - (compact || desk ? 0 : 18))).tooltip(name)))
         .when(!programSheet, el => el.hover(s => s.bg(t.hover)))
         .text_color(ink)
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.pressed = c.id; if (e.click_count === 2) run("tab.rename", { id: c.id }); })
@@ -298,7 +302,7 @@ export default class Tabs extends View {
           .accessibility_label("Close tab").tooltip("Close tab")
           .on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg("mods/pane/close.svg").size(12))));
       return h_flex().id(`tab-slot-${c.id}`).relative().h(TAB_HEIGHT).items_start().flex_none()
-        .when(c.active && !compact, el => el.px(9))
+        .when(!desk && c.active && !compact, el => el.px(9))
         // A rename or status dot on this or an earlier tab can push the active one out.
         .on_size_change((size, cx) => {
           this.widths.set(c.id, size.width / settings().zoom);
@@ -306,8 +310,8 @@ export default class Tabs extends View {
           this.measure(cx);
         })
         .child(tab)
-        .when(c.active && !compact, el => el.child(foot("left").left(0)))
-        .when(c.active && !compact, el => el.child(foot("right").right(0)));
+        .when(!desk && c.active && !compact, el => el.child(foot("left").left(0)))
+        .when(!desk && c.active && !compact, el => el.child(foot("right").right(0)));
     };
     this.shown = shown;
     const ids = new Set(shown.map(tab => tab.id));
@@ -335,7 +339,8 @@ export default class Tabs extends View {
     this.syncPanel(space, panel, body, enabled, cx);
     const panelButton = (id, label, icon) => {
       const on = panel && !panel.hidden && body?.active === id;
-      return h_flex().id(`panel-${id}`).h(28).px(9).gap(6).flex_none().items_center().rounded(7)
+      return h_flex().id(`panel-${id}`).h(desk ? TAB_HEIGHT : 28).px(9).gap(6).flex_none().items_center().rounded(desk ? 0 : 7)
+        .when(desk, el => el.border_l(1).border_color(t.border))
         .accessibility_label(label).when(!panelLabels, el => el.tooltip(label))
         .text_size(12.5).when(on, el => el.bg(t.selected)).text_color(on ? t.foreground : t.muted)
         .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
@@ -352,7 +357,7 @@ export default class Tabs extends View {
       .on_window_mouse_move(e => { if (e.pressed_button !== "left") this.pressed = null; })
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel((e, cx) => { this.wheel(e); this.measure(cx); })
-      .when(Boolean(sidebar?.hidden), el => el.child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()
+      .when(restore > 0, el => el.child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()
         .child(Button.new("restore-sidebar").size(28).flex_none().flex().items_center().justify_center().rounded(6)
           .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).focus(s => s.bg(t.selected))
           .accessibility_label("Show sidebar").tooltip("Show sidebar").on_mouse_down("left", stop)

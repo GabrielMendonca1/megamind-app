@@ -96,7 +96,7 @@ commands. They're rewritten on every start to match this version.
   in the app.
 - **Escape hatch:** `ctrl-alt-shift-escape` always works: it sets the shown
   layout and `keys.json` aside (`*.reset-<time>`) and goes back to the
-  default `main` layout. Nothing can rebind it.
+  recovery layout `main`. Nothing can rebind it.
 
 ## Seeing the window
 
@@ -113,7 +113,7 @@ first frame or during GPU recovery it reports an error instead of a PNG.
 
 | File | What it decides | Applied |
 |---|---|---|
-| `layouts/<name>.json` | the window and its whole look: blocks, theme, fonts, backgrounds, pane frames; one file per layout (`main`, `terminals`, `win98`, any you add) | live |
+| `layouts/<name>.json` | the window and its whole look: blocks, theme, fonts, backgrounds, pane frames; one file per layout (`megamind`, `main`, `terminals`, `win98`, any you add) | live |
 | `keys.json` | what every key does | live |
 | `settings.json` | the person: zoom, sounds, fonts, layout options, worktree directory | live |
 | `mods/<name>/` | panels: small JavaScript programs | live (hot reload) |
@@ -217,7 +217,23 @@ the highlighted line shows where it will land.
 
 Each file is one whole window. `layout.switch` (`ctrl-shift-l`) cycles
 through them, `layout.switch {name}` picks one; `shared("layout")` is the
-shown one's name. The default is `main` ("Herdr"). Its active tab joins
+shown one's name. New profiles start on `megamind` ("Megamind"); an existing
+layout choice stays put. To try it: `herdr-app do layout.switch '{"name":"megamind"}'`.
+The Núcleo button opens the palette. The bar shows the active space, usage,
+Look and Chat. The left stack keeps Spaces, Projects (`mm-projects`, block
+`megamind`) and Agents. Project linking, personal folders, New space, guest
+links and chat use the same mods and accounts as `main`, not a separate catalog.
+
+Settings > Look > Megamind options changes the background behind tiles
+without recoloring terminals. Choose Dusk (the bundled wallpaper), Theme,
+Blend, Accent or Custom (enter `#RRGGBB` and Apply). A custom fill uses
+`colors.mm_desk` in settings.json, e.g. `"mm_desk":"#384660"`. Set it before
+choosing `custom` by hand. `layouts.megamind` stores `desk_background`,
+`tile_spacing` (`"4"`, `"7"`, `"10"`, `"14"`), `space_marks` and `helpers`.
+Dune (light) and Carbon (dark) are the initial themes; the theme picker
+saves a separate choice per appearance on this layout.
+
+`main` ("Herdr") remains available as the recovery layout. Its active tab joins
 the terminal surface, with Files and Changes beside the panes when open.
 `sheet-side` groups spaces by machine and shows agents and their helpers.
 `sheet-tabs` shows tabs, opens the new-tab menu and remembers the Files or
@@ -227,7 +243,7 @@ status row; the agent count sits in the Agents heading (with how many need
 you when agents are grouped by space), and pane headers
 show their folder's git branch.
 
-Under Settings > Look, Pane gaps sets the space between split panes
+On `main`, under Settings > Look, Pane gaps sets the space between split panes
 (off, 4, 8 or 12), and Sidebar button chooses whether the button folds
 the sidebar to a rail or hides it. Space marks shows each space as a
 color dot or as a colored square with its first letter or leading emoji,

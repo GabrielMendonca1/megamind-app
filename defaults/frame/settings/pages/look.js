@@ -5,7 +5,7 @@ import { starterTheme, themeFile } from "./theme-import.js";
 
 const I = (name) => `frame/settings/${name}.svg`;
 
-const LOOKS = { main: "Herdr", terminals: "Terminals", win98: "Herdr 98" };
+const LOOKS = { megamind: "Megamind", main: "Herdr", terminals: "Terminals", win98: "Herdr 98" };
 const APPEARANCES = [
   [null, "System"],
   ["light", "Light"],
@@ -18,6 +18,8 @@ const DEFAULT_UI_FONT = "Geist";
 
 export const lookPage = {
   initLook() {
+    this.deskColor = InputState.new({ placeholder: "#RRGGBB" });
+    this.deskColor.on("submit", (_e, cx) => this.applyDeskColor(cx));
     this.filter = "";
     this.previews = Object.create(null);
     this.previewsOf = "";
@@ -139,6 +141,23 @@ export const lookPage = {
           })))));
   },
 
+  applyDeskColor(cx) {
+    const color = this.deskColor.value().trim();
+    this.change(p => {
+      if (!/^#[0-9a-f]{6}$/i.test(color)) throw Error("Use #RRGGBB, for example #343850.");
+      if (p.colors !== undefined && (!p.colors || typeof p.colors !== "object" || Array.isArray(p.colors))) throw Error("colors must be an object");
+      p.colors = { ...p.colors, mm_desk: color };
+    }, cx, "desk-color");
+  },
+
+  deskColorRow(t) {
+    const color = this.person.colors?.mm_desk ?? t.accent;
+    return this.row(t, "Custom color", color, h_flex().items_center().gap(8)
+      .child(div().size(18).rounded(4).bg(color).border_1().border_color(t.border))
+      .child(Input.new(this.deskColor).w(104).h(30).px(8).rounded(6).bg(t.rail).text_color(t.foreground))
+      .child(this.button(t, "st-desk-apply", "Apply", (_e, cx) => this.applyDeskColor(cx))), "desk-color");
+  },
+
   layoutOptionRows(t) {
     const shown = layout();
     const unavailable = unavailableLayoutOptions();
@@ -158,7 +177,13 @@ export const lookPage = {
       ensureMap(layouts, "layouts");
       ensureMap(previous, `layouts.${name}`);
       const saved = previous && Object.hasOwn(previous, key) ? previous[key] : undefined;
-      p.layouts = { ...layouts, [name]: { ...previous, [key]: edit(saved) } };
+      const value = edit(saved);
+      // Supply the named color with the first Custom pick, in the same settings write.
+      if (name === "megamind" && key === "desk_background" && value === "custom" && !p.colors?.mm_desk) {
+        ensureMap(p.colors, "colors");
+        p.colors = { ...p.colors, mm_desk: t.accent.slice(0, 7) };
+      }
+      p.layouts = { ...layouts, [name]: { ...previous, [key]: value } };
     }, cx, `layout:${name}:${key}`);
 
     return v_flex()
@@ -166,7 +191,7 @@ export const lookPage = {
       .child(h_flex().px(16).pt(10).gap(8).flex_wrap().items_center()
         .child(div().text_size(12).font_medium().text_color(t.muted).child(`${title} options`))
         .child(div().text_size(12).text_color(t.muted).child("Only affects this layout.")))
-      .child(this.rows(t, entries.map(([key, option]) => {
+      .child(this.rows(t, entries.flatMap(([key, option]) => {
         const id = `st-opt-${key}`;
         const value = Object.hasOwn(active, key) ? active[key] : option.default;
         const availability = Object.hasOwn(unavailable, key) ? unavailable[key] : null;
@@ -181,7 +206,8 @@ export const lookPage = {
         }
         const choices = isSwitch ? [{ value: "off", label: "Off" }, { value: "on", label: "On" }] : option.choices;
         const control = this.layoutOptionPicker(t, id, choices, availability ? availability.active : value, choose, blocked);
-        return this.row(t, option.label, description, control, `layout:${name}:${key}`);
+        const row = this.row(t, option.label, description, control, `layout:${name}:${key}`);
+        return name === "megamind" && key === "desk_background" && value === "custom" ? [row, this.deskColorRow(t)] : row;
       })));
   },
 

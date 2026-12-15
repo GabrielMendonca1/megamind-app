@@ -2,6 +2,7 @@
 //   node --no-warnings --import ../mm-onboard/dev/shims.mjs --test dev/*.test.mjs   (from megamind/mods/mm-projects)
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { fakeMM, makeCx, team, clock } from "../../mm-onboard/dev/harness.mjs";
 import { host } from "herdr";
 import { textOf, find, ids } from "gpui-kit";
@@ -10,7 +11,7 @@ import Projects from "../main.js";
 let mm;
 beforeEach(() => {
   mm = fakeMM();
-  Object.assign(host, { platform: "macos", active: true, home: "/home/ana", appHome: "/app", shared: {}, overlays: [], closed: [], execs: [], files: { "/app/data/mm-personal.json": "[]" } });
+  Object.assign(host, { layout: null, runs: [], platform: "macos", active: true, home: "/home/ana", appHome: "/app", shared: {}, overlays: [], closed: [], execs: [], files: { "/app/data/mm-personal.json": "[]" } });
   host.exec = (program, args) => program === "/bin/sh" && args.includes("mm-installed") ? { code: 1, stdout: "" } : { code: 127, stdout: "" };
   localStorage.setItem("company", "");
   clock.t += 3_600_000;
@@ -149,4 +150,33 @@ test("signed out after being signed in: the teams go, the note asks to sign in a
   await d.tick(15000);
   assert.ok(d.node("c-aurora"));
   assert.match(d.text(), /Megamind isn't running/);
+});
+
+test("the Megamind desk opens company and personal projects through the same New space dialog", async () => {
+  host.layout = JSON.parse(readFileSync(new URL("../../../../defaults/layouts/megamind.json", import.meta.url), "utf8"));
+  const lists = host.layout.children.find(n => n.id === "desk").children.find(n => n.id === "sidebar").children[0];
+  const projects = lists.children.find(n => n.content.mod === "mm-projects");
+  mm.signIn();
+  mm.companies = [team("arca", { enrolled: true }), team("omni", { enrolled: true })];
+  mm.projects.arca = [{ id: "site", title: "ARCA site", folder: "/w/arca" }];
+  mm.projects.omni = [{ id: "site", title: "Omni site", folder: "/w/omni" }];
+  host.files["/app/data/mm-personal.json"] = JSON.stringify([{ id: "local", title: "Personal", personal: true, folder: "/w/local" }]);
+  const d = await open();
+  await d.click("mm-fold");
+  assert.deepEqual(host.runs.at(-1), ["layout.resize", { id: projects.id, px: 38 }]);
+  projects.size = { px: 38 };
+  assert.equal(d.v.collapsed, true);
+  await d.click("c-arca");
+  assert.deepEqual(host.runs.at(-1), ["layout.resize", { id: projects.id, weight: 1.2 }]);
+  projects.size = { weight: 1.2 };
+  for (const company of ["arca", "omni"]) {
+    await d.click("c-" + company);
+    await d.click("p-site");
+    assert.equal(host.overlays.at(-1).mod, "mm-new-space");
+    assert.deepEqual(host.overlays.at(-1).props, { company, project: "site" });
+  }
+  await d.click("c-pessoal");
+  await d.click("p-local");
+  assert.equal(host.overlays.at(-1).mod, "mm-new-space");
+  assert.deepEqual(host.overlays.at(-1).props, { folder: "/w/local" });
 });

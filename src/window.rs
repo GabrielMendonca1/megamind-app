@@ -157,6 +157,7 @@ fn launch_failure(record: &Value, output: &str) -> Option<String> {
 /// sidebar, tab bar).
 const LAYOUTS: &[(&str, &str)] = &[
     ("main", include_str!("../defaults/layouts/main.json")),
+    ("megamind", include_str!("../defaults/layouts/megamind.json")),
     ("terminals", include_str!("../defaults/layouts/terminals.json")),
     ("win98", include_str!("../defaults/layouts/win98.json")),
 ];
@@ -1225,7 +1226,9 @@ impl AppWindow {
     }
 
     fn load_initial_layout(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<(String, Vec<String>)> {
-        let name = mods::shared("layout").and_then(|v| v.as_str().map(str::to_owned)).filter(|n| layout_path(n).exists());
+        // Start new profiles on Megamind; keep existing picks and Herdr's recovery layout.
+        let name = mods::shared("layout").unwrap_or_else(|| json!("megamind"));
+        let name = name.as_str().filter(|n| layout_path(n).exists()).map(str::to_owned);
         // A layout whose mods are gone starts on Herdr's instead of a wall of errors.
         let gone = name.as_deref().map(missing_mods).unwrap_or_default();
         self.load_layout(if gone.is_empty() { name.as_deref().unwrap_or("main") } else { "main" });
@@ -10398,6 +10401,33 @@ export default class Probe extends View { render() { return div().child("probe")
         assert!(!super::busy(&rec("done", false, true)), "an agent started from a shell, its turn over");
         assert!(super::busy(&rec("", false, false)), "vim in front of the shell");
         assert!(!super::busy(&rec("", true, false)), "the shell's prompt");
+    }
+
+    #[test]
+    fn megamind_desk_options_keep_projects_and_their_stack() {
+        use serde_json::json;
+        use crate::layout::Content;
+        let root = super::default_layout("megamind");
+        assert_eq!(root.title.as_deref(), Some("Megamind"));
+        for background in ["dusk", "theme", "blend", "accent", "custom"] {
+            let prefs = root.resolve_options(&json!({"desk_background":background,"tile_spacing":"7"}));
+            let shown = root.project_options(&root, &prefs, |_| true).unwrap().tree;
+            let list = shown.find("sidebar-lists").unwrap();
+            assert_eq!(list.gap, Some(7.0));
+            assert_eq!(list.children().iter().map(|n| n.id.as_str()).collect::<Vec<_>>(), ["spaces", "megamind", "agents"]);
+            for (id, module) in [("megamind", "mm-projects"), ("space-side", "mm-space"), ("usage", "mm-usage")] {
+                assert!(matches!(shown.find(id).unwrap().content(), Some(Content::Mod { name, .. }) if name == module));
+            }
+            let desk = shown.find("desk").unwrap();
+            let paint = serde_json::to_value(&desk.background).unwrap();
+            match background {
+                "dusk" => assert_eq!(paint["image"], "mods/mm-desk/dusk.webp"),
+                "blend" => assert_eq!(paint["gradient"], json!(["ansi5", "ansi4"])),
+                "theme" => assert_eq!(paint, "canvas"),
+                "custom" => assert_eq!(paint, "mm_desk"),
+                _ => assert_eq!(paint, "accent"),
+            }
+        }
     }
 
     #[test]

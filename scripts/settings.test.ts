@@ -304,6 +304,36 @@ function layoutChoice(view: InstanceType<typeof Settings>) {
   return captureChoice(view, () => view.layoutOptionRows({}));
 }
 
+test("Megamind changes only the desk background, retaining themes, colors and other layout choices", async () => {
+  const layout = await Bun.file(new URL("../defaults/layouts/megamind.json", import.meta.url)).json();
+  const before = { theme: "paper", colors: { accent: "#334455" }, layouts: { main: { pane_gaps: "8" }, megamind: { tile_spacing: "7" } } };
+  resetDisk(JSON.stringify(before));
+  shown.name = "megamind";
+  otherLayouts = { megamind: { ...layout, options: { desk_background: layout.options.desk_background } } };
+  try {
+    const view = new Settings();
+    view.row = () => element;
+    const choose = captureChoice(view, () => view.layoutOptionRows({ accent: before.colors.accent }));
+    await choose("custom");
+    expect(JSON.parse(disk.raw!).colors.mm_desk).toBe(before.colors.accent);
+    const apply = (value: string) => {
+      view.deskColor = { value: () => value };
+      return settled(cx => view.applyDeskColor(cx));
+    };
+    await apply("red");
+    expect(disk.writes).toBe(1);
+    expect(view.settingsErrors["desk-color"]).toContain("#RRGGBB");
+    await apply(" #4072a1 ");
+    await choose("dusk");
+    await choose("custom");
+    expect(JSON.parse(disk.raw!)).toEqual({ ...before, colors: { ...before.colors, mm_desk: "#4072a1" },
+      layouts: { ...before.layouts, megamind: { tile_spacing: "7", desk_background: "custom" } } });
+  } finally {
+    shown.name = "example";
+    otherLayouts = {};
+  }
+});
+
 test("the Layout card follows a pick and brings its options with it", () => {
   resetDisk(null);
   otherLayouts = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [

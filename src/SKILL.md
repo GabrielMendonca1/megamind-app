@@ -201,6 +201,10 @@ those files or the generated guide. The app rewrites them on start.
   the sidebar to a narrow rail or hide it. Space marks use colors or letters.
   Helpers start shown or folded in the agents list, and Herdr remembers your
   own folds.
+- New profiles open on `megamind`. Use `herdr-app do layout.switch '{"name":"megamind"}'`
+  to try it or choose `main` for Herdr. Both use the same Projects and chat.
+  In Settings > Look, Background paints only the gaps between tiles; Custom
+  takes `#RRGGBB`. Theme changes are separate, per layout and appearance.
 - A layout can declare switches and short choices with root `options`.
   Settings > Look shows them for the active layout. Choices live in
   `settings.json` under `layouts.<layout name>`. Mods read the resolved

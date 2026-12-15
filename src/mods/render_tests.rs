@@ -1399,6 +1399,35 @@ fn option_key_settings_are_only_shown_on_macos(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn megamind_desk_renders_the_shared_workspace(cx: &mut TestAppContext) {
+    cx.update(herdr_shell::init);
+    let staged = Staged::new();
+    let desk: Value = serde_json::from_str(include_str!("../../defaults/layouts/megamind.json")).unwrap();
+    for platform in ["macos", "windows", "linux"] {
+        let mac = platform == "macos";
+        for (name, props, expected) in [
+            ("mm-desk", json!({}), "desk-brand"),
+            ("mm-desk", json!({"part":"actions"}), "desk-chat"),
+            ("sheet-tabs", json!({"desk":true}), "tab-tab1"),
+            ("sheet-side", json!({"desk":true,"part":"spaces"}), "sheet-new-space"),
+            ("mm-projects", json!({}), "c-pessoal"),
+        ] {
+            let mut values = fixture(true, props, updates("current", "current"));
+            values.insert("layout".into(), desk.clone());
+            values.insert("checking".into(), json!(true));
+            values.insert("window".into(), json!({"platform":platform,"titlebar":"none","buttons":!mac,"fullscreen":false}));
+            let tree = describe_with_values(cx, &staged, &format!("mods/{name}"), values, None).unwrap();
+            assert!(tree.contains(expected), "{platform}/{name}: {tree}");
+            assert_eq!(tree.contains("win-close.svg"), !mac && expected == "desk-chat", "{tree}");
+            assert!(!tree.contains("sheet-search") && !tree.contains("foot-left.svg"), "{tree}");
+            if name == "mm-projects" {
+                assert!(tree.contains("agent-accounts") && tree.contains("mm-fold"));
+            }
+        }
+    }
+}
+
+#[gpui::test]
 fn megamind_offline_catalog_and_share_popup(cx: &mut TestAppContext) {
     cx.update(herdr_shell::init);
     let staged = Staged::new();
