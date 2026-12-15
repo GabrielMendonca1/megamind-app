@@ -1,6 +1,6 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { run, layout, spaces, agents, panes, theme, checking, shared, setShared, openOverlay, exec, appHome, readTextFile, pickFolder, window } from "herdr";
+import { run, layout, props, spaces, agents, panes, theme, checking, shared, setShared, openOverlay, exec, appHome, readTextFile, pickFolder, window } from "herdr";
 import { PAGES, siteUrl, diagnose, teamState, TeamSync, FollowUp } from "./entry.js";
 import { mmInstalled } from "./local.js";
 
@@ -299,7 +299,7 @@ export default class MegamindProjects extends View {
       .child(div().size(7).rounded_full().flex_none()
         .when(Boolean(status), (el) => el.bg(blocked ? t.blocked : working ? t.working : status === "done" ? t.done : t.idle))
         .when(Boolean(working && !blocked), (el) => el.loop("opacity", { from: 0.35, to: 1, period: 1200 })))
-      .child(div().flex_1().min_w(0).truncate().text_size(13).text_color(status ? t.foreground : t.muted).child(p.title || p.id))
+      .child(div().flex_1().min_w(0).truncate().text_size(props()?.desk ? 12 : 13).text_color(status ? t.foreground : t.muted).child(p.title || p.id))
       .when(Boolean(note), (el) => el.child(div().flex_none().max_w(120).truncate().text_size(12)
         .when(Boolean(blocked), (n) => n.font_medium()).text_color(blocked ? t.blocked : working ? t.working : t.dim).child(note)));
   }

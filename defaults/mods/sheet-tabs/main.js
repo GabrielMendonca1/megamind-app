@@ -6,7 +6,6 @@ import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarM
 
 // Same as the agents mod: drops a status glyph, keeps a leading bracket or quote.
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\[ [!.] \] /, "").trim();
-const TAB_HEIGHT = 35;
 
 // A tab Herdr named (unnamed, or after its program) follows its agent's live
 // title, as the agents list does; a name the person gave stays.
@@ -41,9 +40,11 @@ function shownPanel(panel, body) {
   return panel && !panel.hidden ? body?.active ?? null : null;
 }
 
+const panelStore = () => props()?.desk ? "megamind.panels" : "panels";
+
 function savedPanels() {
   try {
-    const panels = JSON.parse(localStorage.getItem("panels") ?? "{}");
+    const panels = JSON.parse(localStorage.getItem(panelStore()) ?? "{}");
     if (panels && typeof panels === "object" && !Array.isArray(panels)) return panels;
   } catch {}
   return {};
@@ -95,7 +96,7 @@ export default class Tabs extends View {
   savePanel(space, value) {
     const panels = savedPanels();
     if (checking() || panels[space] === value) return;
-    localStorage.setItem("panels", JSON.stringify({ ...panels, [space]: value }));
+    localStorage.setItem(panelStore(), JSON.stringify({ ...panels, [space]: value }));
   }
 
   showPanel(value, cx) {
@@ -171,7 +172,8 @@ export default class Tabs extends View {
       const switching = this.space !== undefined;
       this.space = space.id;
       this.pending = null;
-      const want = enabled.includes(stored) ? stored : null;
+      // Keep the desk panel in place on a new space. An explicit null means closed.
+      const want = props()?.desk && stored === undefined ? now : enabled.includes(stored) ? stored : null;
       if (switching && want !== now) {
         this.showPanel(want, cx);
         return;
@@ -226,6 +228,7 @@ export default class Tabs extends View {
     const allPanes = panes();
     // The Megamind desk has a separate title bar, above a square tab strip.
     const desk = props()?.desk === true;
+    const TAB_HEIGHT = desk ? 32 : 35;
     const root = layout(), sidebar = findNode(root, SIDEBAR.id), w = desk ? null : window();
     rememberWidth(root, sidebar);
     this.syncSidebar(sidebar);
@@ -242,7 +245,7 @@ export default class Tabs extends View {
       this.selectedIndex = active;
       if (active >= 0) this.scroll.scroll_to_item(active);
     }
-    const enabled = shared("workspace.panels") ?? ["files", "changes"];
+    const enabled = desk ? ["files", "changes", "space-side"] : shared("workspace.panels") ?? ["files", "changes"];
     const windows = w?.platform === "windows";
     const rowWidth = (this.rowWidth ?? Infinity) / settings().zoom;
     const captions = w?.buttons ? 3 * (windows ? 28 : 22) + 2 * 8 + 16 : 0;
@@ -253,10 +256,10 @@ export default class Tabs extends View {
     const captionWidth = w?.buttons && compact ? 3 * 20 + 2 * 4 : captions;
     const tabRoom = rowWidth - left - right - restore - captionWidth - 28;
     // Keep room for the active tab before giving any of it to the panels.
-    const panelWidths = (enabled.includes("files") ? 64 : 0) + (enabled.includes("changes") ? 86 : 0);
-    const iconWidths = enabled.filter(panel => panel === "files" || panel === "changes").length * 32;
+    const panelWidths = desk ? 282 : (enabled.includes("files") ? 64 : 0) + (enabled.includes("changes") ? 86 : 0);
+    const iconWidths = desk ? 99 : enabled.filter(panel => panel === "files" || panel === "changes").length * 32;
     const panelLabels = tabRoom >= 110 + panelWidths;
-    const panelIcons = panelLabels || tabRoom >= 110 + iconWidths;
+    const panelIcons = desk || panelLabels || tabRoom >= 110 + iconWidths;
     const tabWidth = tabRoom - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0);
     const narrowTab = tabWidth < 145;
 
@@ -278,7 +281,7 @@ export default class Tabs extends View {
       const programSheet = c.active && sheetColor;
       const ink = c.active ? sheetInk ?? t.foreground : t.muted;
       const squeeze = c.active && narrowTab;
-      const tab = h_flex().id(`tab-${c.id}`).h(TAB_HEIGHT).px(squeeze ? 4 : 13).gap(squeeze ? 4 : 7).rounded_t(desk ? 0 : 9).items_center().flex_none().text_size(12.5)
+      const tab = h_flex().id(`tab-${c.id}`).h(TAB_HEIGHT).px(squeeze ? 4 : 13).gap(squeeze ? 4 : 7).rounded_t(desk ? 0 : 9).items_center().flex_none().text_size(desk ? 12 : 12.5)
         .when(desk, el => el.border_r(1).border_color(t.border))
         .when(c.active, el => el.bg(desk ? t.selected : sheetColor ?? t.background).font_medium()
           .when(desk, tab => tab.border(1).border_color(t.accent))
@@ -336,13 +339,20 @@ export default class Tabs extends View {
     const fade = side => div().absolute().top(0).h_full().w(36).when(side === "left", el => el.left(0)).when(side === "right", el => el.right(0))
       .child(globalThis.window.paint_path(rect, Background.linear_gradient(side === "left" ? 270 : 90, `${t.chrome}00`, t.chrome)).absolute().top(0).left(0).size_full());
     const panel = findNode(root, "panel"), body = findNode(root, "panel-body");
-    this.syncPanel(space, panel, body, enabled, cx);
+    // The existing Megamind palette action toggles space-side. Inside this
+    // stack the parent (not the chat view) must hide to release its width.
+    if (desk && findNode(body, "space-side")?.hidden) {
+      run("layout.show", { id: "space-side" });
+      this.choosePanel(space, shownPanel(panel, body) === "space-side" ? null : "space-side", cx);
+    } else {
+      this.syncPanel(space, panel, body, enabled, cx);
+    }
     const panelButton = (id, label, icon) => {
       const on = panel && !panel.hidden && body?.active === id;
-      return h_flex().id(`panel-${id}`).h(desk ? TAB_HEIGHT : 28).px(9).gap(6).flex_none().items_center().rounded(desk ? 0 : 7)
+      return h_flex().id(`panel-${id}`).role("button").cursor_pointer().h(desk ? TAB_HEIGHT : 28).px(desk && !panelLabels && tabRoom < 160 ? 4 : 9).gap(6).flex_none().items_center().rounded(desk ? 0 : 7)
         .when(desk, el => el.border_l(1).border_color(t.border))
         .accessibility_label(label).when(!panelLabels, el => el.tooltip(label))
-        .text_size(12.5).when(on, el => el.bg(t.selected)).text_color(on ? t.foreground : t.muted)
+        .text_size(desk ? 12 : 12.5).when(on, el => el.bg(t.selected)).text_color(on ? t.foreground : t.muted)
         .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
         .on_click((_e, cx) => this.choosePanel(space, on ? null : id, cx)).child(svg(icon).size(14)).when(panelLabels, el => el.child(label));
     };
@@ -376,6 +386,7 @@ export default class Tabs extends View {
       .child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()
         .when(panelIcons && enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
         .when(panelIcons && enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
+        .when(desk, el => el.child(panelButton("space-side", "Megamind", "mods/mm-space/chat.svg")))
         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
           .child(button("minimize", windowIcon("min"), "Minimize", () => run("window.minimize"), !windows, captionSize))
           .child(button("maximize", windowIcon(w.maximized ? "restore" : "max"), w.maximized ? "Restore" : "Maximize", () => run("window.maximize"), !windows, captionSize))

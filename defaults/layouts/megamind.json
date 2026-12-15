@@ -4,8 +4,10 @@
   "title": "Megamind",
   "preview": "mods/mm-desk/preview.svg",
   "titlebar": "none",
-  "traffic_lights": [12, 10],
+  "traffic_lights": [12, 8],
   "theme": {"light": "mm-dune", "dark": "mm-carbon"},
+  "font_size": 13,
+  "ui_font": "Geist Mono",
   "terminal_padding": [12, 12],
   "resizable": false,
   "options": {
@@ -85,7 +87,7 @@
     {
       "id": "topbar",
       "type": "row",
-      "size": {"px": 34},
+      "size": {"px": 30},
       "background": "chrome",
       "resizable": false,
       "children": [
@@ -100,7 +102,7 @@
         {
           "id": "desk-actions",
           "type": "block",
-          "size": {"px": 150},
+          "size": {"px": 90},
           "content": {"mod": "mm-desk", "props": {"part": "actions"}},
           "window_drag": true
         }
@@ -139,7 +141,7 @@
                   "id": "megamind",
                   "min": 38,
                   "size": {"weight": 1.2},
-                  "content": {"mod": "mm-projects"},
+                  "content": {"mod": "mm-projects", "props": {"desk": true}},
                   "background": "chrome",
                   "border": {"width": 2, "color": "border"}
                 },
@@ -148,7 +150,7 @@
                   "id": "agents",
                   "min": 40,
                   "size": {"weight": 1},
-                  "content": {"mod": "sheet-side", "props": {"part": "agents"}},
+                  "content": {"mod": "sheet-side", "props": {"part": "agents", "desk": true}},
                   "background": "chrome",
                   "border": {"width": 2, "color": "border"}
                 }
@@ -159,8 +161,8 @@
             {
               "id": "sidebar-footer",
               "type": "block",
-              "size": {"px": 38},
-              "content": {"mod": "sheet-side", "props": {"part": "foot"}},
+              "size": {"px": 76},
+              "content": {"mod": "mm-desk", "props": {"part": "footer"}},
               "background": "chrome",
               "border": {"width": 2, "color": "border"}
             }
@@ -176,7 +178,7 @@
             {
               "id": "tabs",
               "type": "block",
-              "size": {"px": 39},
+              "size": {"px": 36},
               "content": {"mod": "sheet-tabs", "props": {"desk": true}},
               "background": "chrome",
               "border": {"width": 2, "color": "border"}
@@ -209,25 +211,30 @@
                 {
                   "id": "panel",
                   "type": "column",
-                  "hidden": true,
-                  "size": {"px": 368},
-                  "min": 280,
+                  "hidden": false,
+                  "size": {"px": 320},
+                  "min": 260,
                   "max": 900,
                   "children": [
                     {
                       "id": "panel-body",
                       "type": "stack",
-                      "active": "files",
+                      "active": "space-side",
                       "children": [
                         {
                           "id": "files",
                           "type": "block",
-                          "content": {"mod": "files", "props": {"bare": true}}
+                          "content": {"mod": "files", "props": {"bare": true, "panel": "panel"}}
                         },
                         {
                           "id": "changes",
                           "type": "block",
-                          "content": {"mod": "changes", "props": {"bare": true}}
+                          "content": {"mod": "changes", "props": {"bare": true, "panel": "panel"}}
+                        },
+                        {
+                          "id": "space-side",
+                          "type": "block",
+                          "content": {"mod": "mm-space", "props": {"panel": "panel", "desk": true}}
                         }
                       ]
                     }
@@ -238,16 +245,6 @@
               ]
             }
           ]
-        },
-        {
-          "id": "space-side",
-          "type": "block",
-          "size": {"px": 300},
-          "min": 240,
-          "max": 480,
-          "content": {"mod": "mm-space"},
-          "background": "chrome",
-          "border": {"width": 2, "color": "border"}
         }
       ]
     }

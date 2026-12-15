@@ -203,6 +203,8 @@ those files or the generated guide. The app rewrites them on start.
   own folds.
 - New profiles open on `megamind`. Use `herdr-app do layout.switch '{"name":"megamind"}'`
   to try it or choose `main` for Herdr. Both use the same Projects and chat.
+  Files, Changes and Megamind share the right panel on `megamind`. Select
+  `files`, `changes` or `space-side` in `panel-body`, then show `panel`.
   In Settings > Look, Background paints only the gaps between tiles; Custom
   takes `#RRGGBB`. Theme changes are separate, per layout and appearance.
 - A layout can declare switches and short choices with root `options`.

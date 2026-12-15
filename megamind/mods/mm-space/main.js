@@ -155,11 +155,11 @@ export default class MegamindChat extends View {
   }
 
   header(t, title, sub, back) {
-    const icon = (id, name, click) => stop(div().id(id).p(4).rounded(5).cursor_pointer().hover((s) => s.bg(t.hover)).on_click(click)).child(svg(ICON(name)).size(14).text_color(t.muted));
-    return h_flex().h(46).flex_none().pl(back ? 8 : 14).pr(8).gap(8).items_center()
+    const icon = (id, name, click) => stop(div().id(id).when(id === "mm-space-x", el => el.role("button").accessibility_label("Hide panel").tooltip("Hide panel")).p(4).rounded(5).cursor_pointer().hover((s) => s.bg(t.hover)).on_click(click)).child(svg(ICON(name)).size(14).text_color(t.muted));
+    return h_flex().h(props()?.desk ? 34 : 46).flex_none().pl(back ? 8 : 14).pr(8).gap(8).items_center()
       .child(back ? icon("mm-back", "chevron-left", back) : svg(ICON("chat")).size(15).text_color(t.muted))
       .child(div().flex_none().max_w(170).truncate().font_semibold().child(title)).child(text(12, t.muted, sub).flex_1().min_w(0).truncate())
-      .child(icon("mm-space-x", "panel-right", () => run("layout.hide", { id: "space-side" })));
+      .child(icon("mm-space-x", "panel-right", () => run("layout.hide", { id: props()?.panel ?? "space-side" })));
   }
 
   field(t, state, lead, tail) {
@@ -329,6 +329,6 @@ export default class MegamindChat extends View {
     const t = theme();
     if (this.share) return this.shareView(t);
     if (!checking() && this.hub.account && shared("mm.catalog")?.account !== this.hub.account) this.hub.reset(null);
-    return v_flex().id("mm-space").size_full().bg(t.chrome).text_color(t.foreground).text_size(13).child(this.hub.open ? this.conversation(t) : this.list(t));
+    return v_flex().id("mm-space").size_full().bg(t.chrome).text_color(t.foreground).text_size(props()?.desk ? 12 : 13).child(this.hub.open ? this.conversation(t) : this.list(t));
   }
 }

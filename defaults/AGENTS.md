@@ -219,8 +219,13 @@ Each file is one whole window. `layout.switch` (`ctrl-shift-l`) cycles
 through them, `layout.switch {name}` picks one; `shared("layout")` is the
 shown one's name. New profiles start on `megamind` ("Megamind"); an existing
 layout choice stays put. To try it: `herdr-app do layout.switch '{"name":"megamind"}'`.
-The Núcleo button opens the palette. The bar shows the active space, usage,
-Look and Chat. The left stack keeps Spaces, Projects (`mm-projects`, block
+The Núcleo button opens the palette. The compact bar shows the active space
+and usage. Prefs (bottom left) opens Settings > Look. Files, Changes and
+Megamind (chat) share one right panel; click the active button again or
+use the panel's own hide button to close it. The desk remembers this per
+space, separately from `main`. To open chat, run `layout.select` with
+`{"stack":"panel-body","child":"space-side"}` then `layout.show` with
+`{"id":"panel"}`. The left stack keeps Spaces, Projects (`mm-projects`, block
 `megamind`) and Agents. Project linking, personal folders, New space, guest
 links and chat use the same mods and accounts as `main`, not a separate catalog.
 
