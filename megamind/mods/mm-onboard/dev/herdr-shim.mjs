@@ -34,3 +34,8 @@ export const notify = () => {};
 export const agents = () => [];
 export const panes = () => [];
 export const pickFolder = async () => null;
+export const keys = () => [];
+export const updates = () => ({});
+export const terminals = () => [];
+export const focused = () => null;
+export const setAgentOrder = () => {};

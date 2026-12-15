@@ -21,10 +21,12 @@ signal or restart the person's app or core. A window closing does not kill
 its terminals.
 
 Megamind's Projects and chat use the signed-in local `mm` account. A folder
-is not a unique space. On `megamind` and `main`, **Spaces → Shared ↓** shows
-teammates' shared spaces, including those without a local checkout. **Join
-space** joins the conversation, not a remote terminal. **Only me** stays
-local. For an external guest, use the + beside the people, review the
+is not a unique space. On `megamind` and `main`, **Spaces** lists local and
+connected workspaces; **Shared** lists company spaces by the same company
+and space ID as `spaces_list`. A shared row selects its linked workspace or
+asks before linking or opening a local terminal (home if no checkout).
+Agent counts are by member, project and branch, not exclusive to one space.
+**Only me** stays local. For an external guest, use the + beside the people, review the
 company and project, then confirm **Copy guest link**. Agent usage and held
 replies require updated `mm`; don't read provider credentials from a mod.
 

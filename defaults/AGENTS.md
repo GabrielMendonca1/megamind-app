@@ -38,11 +38,15 @@ from the same parts you have.
   reopen the list, then select the account for Agent's next request. The
   selection is for the Agent profile, not a particular space or company.
 
-- **Spaces → Shared ↓** jumps to company spaces in `megamind` and `main`.
-  **Shared** at creation lists the space for teammates even without a local
-  checkout. **Only me** stays local. Select a shared row, check the project
-  and branch, then **Join space** to join the chat. **Chat** reopens it.
-  Membership does not open a terminal or grant access to anyone's files.
+- In `megamind` and `main`, **Spaces** shows terminal workspaces. **Shared**
+  switches to the company spaces agents see with `spaces_list`, including
+  your own. Each company/space ID appears once. Distinct IDs on the same
+  project and branch can show the same agents. **Only me** stays local.
+  Select a linked row to return to its tabs. Otherwise check the destination:
+  **Use existing space** confirms a renamed legacy link; **Join & open** or
+  **Open space** opens a local shell in the matching checkout (home if absent).
+  It doesn't switch branches, clone code or open another person's terminal.
+  Use the Megamind panel for chat.
 - In **Spaces**, the + beside the people opens a confirmation. Verify the company,
   project and space before **Copy guest link**. A link is single-use for one day.
   Ambiguous or stale bindings are refused; do not guess the destination by folder.

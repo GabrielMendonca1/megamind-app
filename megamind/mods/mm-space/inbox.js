@@ -7,7 +7,7 @@ const inside = (dir, root) => Boolean(root) && (norm(dir) + "/").startsWith(norm
 
 export function projectOf(space, slug) {
   const m = binding(space, shared("mm.catalog"), shared("mm.spaces"), spaces());
-  return m?.company === slug ? m.project : undefined;
+  return m?.company === slug && !m.noCheckout ? m.project : undefined;
 }
 
 function argv(env) {
@@ -19,7 +19,12 @@ function argv(env) {
 
 export function openInbox(ev) {
   const project = /^project:(.+)$/.exec(ev.target ?? "")?.[1];
-  const here = spaces().filter((s) => !s.machine && (project ? projectOf(s, ev.company) === project : inside(ev.cwd, s.folder)));
+  const local = spaces(), cat = shared("mm.catalog"), records = shared("mm.spaces");
+  const here = local.filter(s => {
+    if (s.machine) return false;
+    const m = binding(s, cat, records, local);
+    return !m?.noCheckout && (project ? m?.company === ev.company && m.project === project : inside(ev.cwd, s.folder));
+  });
   const space = here.find((s) => s.active) ?? here[0], name = (ev.title || "pedido").slice(0, 60);
   if (space) run("tab.new", { space: space.id, name, folder: space.folder || ev.cwd, argv: argv(ev.env), focus: false });
   else run("space.new", { name, folder: ev.cwd, argv: argv(ev.env), focus: false });
