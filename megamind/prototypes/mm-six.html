@@ -1,0 +1,1736 @@
+<!doctype html>
+<html lang="pt-BR">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>
+    Megamind · Seis temas
+  </title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font:
+        13px -apple-system,
+        BlinkMacSystemFont,
+        Arial,
+        sans-serif;
+      background: #101113;
+      color: #ededf0;
+      -webkit-font-smoothing: antialiased;
+    }
+    svg {
+      display: block;
+      width: 16px;
+      height: 16px;
+      flex: none;
+    }
+    button,
+    input {
+      font: inherit;
+      background: none;
+      border: none;
+      padding: 0;
+      color: inherit;
+      outline: none;
+    }
+    button {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      white-space: nowrap;
+      padding: 7px;
+      border-radius: 7px;
+    }
+    button:hover {
+      background: var(--hover);
+      color: var(--foreground);
+    }
+    button:focus-visible {
+      outline: 2px solid var(--ring);
+    }
+    .row,
+    .bar,
+    .tools,
+    .seg,
+    .item,
+    .face,
+    .logo,
+    .scope,
+    .files,
+    .field,
+    header,
+    footer,
+    .label {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .grow {
+      min-width: 0;
+      flex: 1;
+    }
+    b {
+      font-weight: 600;
+    }
+    .tools {
+      min-height: 68px;
+      padding: 14px 23px;
+      gap: 15px;
+      flex-wrap: wrap;
+    }
+    .logo {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.4px;
+    }
+    .logo svg {
+      width: 22px;
+      height: 22px;
+    }
+    .seg {
+      border-radius: 9px;
+      padding: 3px;
+      background: #202126;
+      gap: 2px;
+    }
+    .tools button {
+      font-size: 12px;
+      color: #c6c7cd;
+      padding: 8px 10px;
+    }
+    .tools button:hover,
+    .tools .on {
+      color: white;
+      background: #383a40;
+    }
+    .tools .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      outline: 1px solid #ffffff23;
+    }
+    .tools .download {
+      border: 1px solid #383a40;
+    }
+    .app {
+      position: relative;
+      margin: 0 18px;
+      display: grid;
+      grid-template-columns: 258px minmax(0, 1fr) 343px;
+      background: var(--background);
+      color: var(--foreground);
+      outline: 1px solid #8883;
+      border-radius: 16px;
+      overflow: hidden;
+      height: calc(100vh - 112px);
+      min-height: 668px;
+    }
+    .app.hideChat {
+      grid-template-columns: 258px minmax(0, 1fr);
+    }
+    .hideChat .chat {
+      display: none;
+    }
+    .app[hidden],
+    [hidden] {
+      display: none !important;
+    }
+    .sub {
+      color: var(--muted);
+    }
+    small {
+      font-size: 11px;
+      color: var(--dim);
+    }
+    .mono {
+      font:
+        12px "SF Mono",
+        Menlo,
+        monospace;
+    }
+    .rail,
+    main,
+    .chat,
+    .thread,
+    .inbox,
+    dialog[open] {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .rail {
+      background: var(--chrome);
+      border-right: 1px solid var(--border);
+    }
+    .railScroll {
+      overflow: auto;
+      padding: 0 10px;
+    }
+    .bar {
+      height: 44px;
+      flex: none;
+      padding: 0 18px;
+      gap: 8px;
+    }
+    .bar i {
+      border-radius: 50%;
+      width: 12px;
+      height: 12px;
+      background: #ff6158;
+    }
+    .bar i:nth-child(2) {
+      background: #ffbe30;
+    }
+    .bar i:nth-child(3) {
+      background: #28c641;
+    }
+    .bar svg,
+    .label svg {
+      color: var(--dim);
+    }
+    .field {
+      color: var(--dim);
+      background: var(--hover);
+      border-radius: 7px;
+      padding: 0 9px;
+      height: 28px;
+      font-size: 12.5px;
+      gap: 8px;
+    }
+    .field svg {
+      width: 21px;
+      height: 21px;
+      color: var(--megamind);
+    }
+    .label {
+      color: var(--muted);
+      padding: 0 8px;
+      font-weight: 500;
+      font-size: 12px;
+      height: 36px;
+      margin-top: 9px;
+    }
+    .label button {
+      padding: 3px;
+    }
+    .item {
+      padding: 0 9px;
+      height: 32px;
+      min-height: 32px;
+      border-radius: 7px;
+      gap: 10px;
+      width: 100%;
+      justify-content: flex-start;
+      text-align: left;
+    }
+    .item i,
+    .dot {
+      flex: none;
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 3px;
+      background: var(--accent);
+    }
+    .item.active {
+      background: var(--selected);
+      font-weight: 500;
+    }
+    .item.alt i {
+      background: var(--ansi5);
+    }
+    .item.last i {
+      background: var(--done);
+    }
+    .item svg {
+      color: var(--muted);
+      width: 15px;
+    }
+    .chip {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 6px;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .scope {
+      padding: 0 5px 7px;
+      gap: 4px;
+    }
+    .scope button {
+      font-size: 12px;
+      color: var(--muted);
+      padding: 5px 9px;
+    }
+    .scope button.on,
+    .pill {
+      background: var(--selected);
+      color: var(--accent);
+    }
+    .scope .end {
+      margin-left: auto;
+    }
+    .railGroup {
+      margin-top: 18px;
+      border-top: 1px solid var(--border);
+    }
+    .agent {
+      font-size: 12px;
+      height: 40px;
+    }
+    .dot {
+      background: var(--done);
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+    .footer {
+      height: 41px;
+      flex: none;
+      border-top: 1px solid var(--border);
+      padding: 0 17px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .tabs {
+      background: var(--chrome);
+      height: 44px;
+      flex: none;
+      padding: 5px 12px 0;
+      gap: 20px;
+      color: var(--muted);
+    }
+    .tab {
+      gap: 12px;
+      height: 39px;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
+    .tab.on {
+      background: var(--background);
+      color: var(--foreground);
+      font-weight: 500;
+      padding: 0 15px;
+      border-radius: 10px 10px 0 0;
+    }
+    .tabs button.on {
+      color: var(--accent);
+    }
+    .crumb {
+      padding: 0 18px;
+      height: 40px;
+      flex: none;
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .terminal {
+      padding: 25px 28px;
+      overflow: auto;
+      color: var(--terminal);
+      font:
+        13px/1.7 "SF Mono",
+        Menlo,
+        monospace;
+      overflow-wrap: anywhere;
+    }
+    .accent {
+      color: var(--accent);
+    }
+    .cmd {
+      padding: 12px 15px;
+      margin: 21px 0;
+      background: var(--raised);
+      border-left: 3px solid var(--accent);
+    }
+    .edit {
+      margin: 18px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 0;
+      color: var(--muted);
+    }
+    .edit span {
+      color: var(--ansi5);
+    }
+    .edit b {
+      color: var(--ansi4);
+      font-weight: 400;
+    }
+    .edit u {
+      color: var(--ansi2);
+      text-decoration: none;
+    }
+    .edit em {
+      color: var(--ansi3);
+      font-style: normal;
+    }
+    .prompt {
+      border-block: 1px solid var(--input);
+      color: var(--dim);
+      padding: 11px 0;
+      margin-top: 30px;
+    }
+    .cursor {
+      display: inline-block;
+      vertical-align: middle;
+      width: 8px;
+      height: 16px;
+      background: var(--cursor);
+    }
+    .done {
+      color: var(--done);
+    }
+    .status {
+      font-size: 11px;
+      gap: 14px;
+      height: 33px;
+    }
+    .meter {
+      width: 40px;
+      background: var(--hover);
+      height: 4px;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .meter:before {
+      content: "";
+      display: block;
+      background: var(--accent);
+      width: var(--p);
+      height: 4px;
+    }
+    .chat {
+      background: var(--canvas);
+      border-left: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .chat header {
+      height: 45px;
+      padding: 0 15px;
+      flex: none;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+    }
+    .btn {
+      border: 1px solid var(--input);
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .btn svg {
+      width: 14px;
+      height: 14px;
+    }
+    .context {
+      height: 63px;
+      padding: 0 13px;
+      gap: 8px;
+      flex: none;
+      border-bottom: 1px solid var(--border);
+    }
+    .context b {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 3px;
+    }
+    .face {
+      border-radius: 50%;
+      background: var(--selected);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 600;
+      width: 30px;
+      height: 30px;
+      flex: none;
+      justify-content: center;
+    }
+    .face.bot {
+      border-radius: 8px;
+      color: var(--megamind);
+    }
+    .bot svg {
+      width: 19px;
+      height: 19px;
+    }
+    .me {
+      background: var(--foreground);
+      color: var(--background);
+    }
+    .mia {
+      background: #e2d1f6;
+      color: #512f6f;
+    }
+    .chatbody {
+      padding: 17px 16px;
+      overflow: auto;
+    }
+    .rule {
+      gap: 10px;
+      color: var(--dim);
+      font-size: 11px;
+    }
+    .rule:before,
+    .rule:after {
+      content: "";
+      height: 1px;
+      flex: 1;
+      background: var(--border);
+    }
+    .post {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+      line-height: 1.52;
+    }
+    .post b {
+      font-size: 12px;
+    }
+    .post small {
+      margin-left: 6px;
+    }
+    .post p {
+      margin: 4px 0 0;
+      overflow-wrap: anywhere;
+    }
+    .pill {
+      font-size: 10px;
+      padding: 2px 5px;
+      font-weight: 600;
+      border-radius: 4px;
+      margin-left: 5px;
+    }
+    .request {
+      background: var(--popover);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px;
+      margin-top: 10px;
+      font-size: 12px;
+      box-shadow: 0 2px 4px #00000007;
+    }
+    .request p {
+      margin: 4px 0 12px;
+      color: var(--muted);
+    }
+    .primary {
+      color: var(--solid_foreground);
+      background: var(--solid);
+      font-weight: 550;
+      padding: 6px 11px;
+      font-size: 12px;
+    }
+    .primary:hover {
+      background: var(--accent);
+      color: var(--accent_foreground);
+      opacity: 0.9;
+    }
+    .composer {
+      border: 1px solid var(--input);
+      background: var(--popover);
+      border-radius: 12px;
+      margin: 8px 13px 13px;
+      padding: 13px;
+    }
+    .composer input {
+      width: 100%;
+      margin-bottom: 19px;
+    }
+    .composer .row {
+      color: var(--muted);
+      gap: 14px;
+    }
+    .composer button {
+      padding: 6px;
+    }
+    input::placeholder {
+      color: var(--dim);
+    }
+    .composer:focus-within,
+    .query:focus-within {
+      border-color: var(--ring);
+    }
+    .inbox {
+      overflow: auto;
+      padding: 15px;
+    }
+    .inbox .item {
+      height: 55px;
+      padding: 9px;
+      margin-top: 4px;
+    }
+    .inbox .item b,
+    .project b {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 12.5px;
+    }
+    .unread {
+      font-size: 11px;
+      padding: 2px 6px;
+    }
+    .picker {
+      position: absolute;
+      right: 13px;
+      top: 39px;
+      width: min(370px, 94%);
+      max-height: calc(100% - 54px);
+      background: var(--popover);
+      color: var(--foreground);
+      border: 1px solid var(--input);
+      box-shadow:
+        0 14px 44px #0003,
+        0 4px 9px #0002;
+      border-radius: 14px;
+      padding: 12px;
+      overflow: auto;
+      z-index: 4;
+    }
+    .picker header {
+      font-size: 15px;
+      padding: 0 2px 10px;
+    }
+    .query {
+      background: var(--background);
+      color: var(--muted);
+      border: 1px solid var(--input);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+    }
+    .query input {
+      width: 100%;
+      color: var(--foreground);
+    }
+    .picker .scope {
+      border-bottom: 1px solid var(--border);
+    }
+    .org {
+      color: var(--dim);
+      font-size: 10px;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      font-weight: 650;
+      padding: 10px 8px 4px;
+    }
+    .project {
+      height: 41px;
+    }
+    .project b {
+      margin-bottom: 0;
+    }
+    .project .grow {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .picker footer {
+      border-top: 1px solid var(--border);
+      padding: 12px 8px 0;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    dialog {
+      width: min(420px, 90vw);
+      padding: 18px;
+      gap: 16px;
+      border: 1px solid var(--input);
+      border-radius: 14px;
+      background: var(--popover);
+      color: var(--foreground);
+      box-shadow: 0 24px 60px #0003;
+    }
+    dialog::backdrop {
+      background: #05060b66;
+    }
+    dialog .query {
+      margin: 0;
+    }
+    dialog button {
+      align-self: end;
+    }
+    dialog h2 {
+      font-size: 17px;
+      margin: 0;
+    }
+    footer.note {
+      font-size: 12px;
+      padding: 13px 21px;
+      color: #abadb8;
+      flex-wrap: wrap;
+    }
+    footer.note b {
+      color: #dddfea;
+    }
+    .note small {
+      color: inherit;
+    }
+    .header small {
+      color: inherit;
+    }
+    body:has(dialog[open]) .tools {
+      opacity: 0.6;
+    }
+    @media (max-width: 1160px) {
+      .tools {
+        gap: 6px;
+        min-height: 58px;
+      }
+      .tools button {
+        padding: 7px 8px;
+      }
+      .app {
+        grid-template-columns: 224px minmax(0, 1fr) 320px;
+      }
+      .logo {
+        font-size: 0;
+        gap: 0;
+      }
+      .terminal {
+        font-size: 12px;
+        padding: 20px;
+      }
+      .bar {
+        padding: 0 10px;
+      }
+      .status .meter {
+        display: none;
+      }
+    }
+    @media (max-width: 940px) {
+      .app {
+        grid-template-columns: 228px minmax(0, 1fr);
+      }
+      .chat {
+        display: none;
+      }
+      .app:not(.hideChat) {
+        grid-template-columns: minmax(0, 1fr) 330px;
+      }
+      .app:not(.hideChat) .rail {
+        display: none;
+      }
+      .app:not(.hideChat) .chat {
+        display: flex;
+      }
+      .tools {
+        flex-wrap: wrap;
+      }
+      .seg {
+        flex-wrap: wrap;
+      }
+      .tools .grow {
+        display: none;
+      }
+      .status {
+        gap: 6px;
+      }
+      .meter {
+        display: none;
+      }
+    }
+    @media (max-width: 670px) {
+      .app,
+      .app.hideChat,
+      .app:not(.hideChat) {
+        grid-template-columns: 100%;
+        height: 760px;
+        margin: 0 9px;
+      }
+      .app:not(.hideChat) main,
+      .hideChat .rail {
+        display: none;
+      }
+      .tools {
+        padding: 10px;
+      }
+      .logo {
+        display: none;
+      }
+      .terminal {
+        padding: 16px;
+      }
+      .chat header {
+        justify-content: space-between;
+      }
+      .tablet {
+        display: block !important;
+      }
+      .picker {
+        right: 3%;
+      }
+      .note {
+        font-size: 10px;
+      }
+      .status {
+        font-size: 10px;
+      }
+      .tabs .sub {
+        display: none;
+      }
+    }
+  </style>
+  <body>
+    <svg width="0" style="display: none" aria-hidden="true">
+      <symbol id="mm" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="currentColor">
+        <circle cx="50" cy="50" r="12" />
+        <g transform="rotate(36 50 50)"><circle cx="50" cy="24" r="8" /></g>
+        <g transform="rotate(108 50 50)"><circle cx="50" cy="24" r="8" /></g>
+        <g transform="rotate(180 50 50)"><circle cx="50" cy="24" r="8" /></g>
+        <g transform="rotate(252 50 50)"><circle cx="50" cy="24" r="8" /></g>
+        <g transform="rotate(324 50 50)"><circle cx="50" cy="24" r="8" /></g>
+        <g transform="rotate(0 50 50)"><circle cx="50" cy="9" r="5.6" /></g>
+        <g transform="rotate(72 50 50)"><circle cx="50" cy="9" r="5.6" /></g>
+        <g transform="rotate(144 50 50)"><circle cx="50" cy="9" r="5.6" /></g>
+        <g transform="rotate(216 50 50)"><circle cx="50" cy="9" r="5.6" /></g>
+        <g transform="rotate(288 50 50)"><circle cx="50" cy="9" r="5.6" /></g>
+        <g transform="rotate(36 50 50)"><circle cx="50" cy="6" r="3.3" /></g>
+        <g transform="rotate(108 50 50)"><circle cx="50" cy="6" r="3.3" /></g>
+        <g transform="rotate(180 50 50)"><circle cx="50" cy="6" r="3.3" /></g>
+        <g transform="rotate(252 50 50)"><circle cx="50" cy="6" r="3.3" /></g>
+        <g transform="rotate(324 50 50)"><circle cx="50" cy="6" r="3.3" /></g>
+      </symbol>
+    </svg>
+    <div class="tools">
+      <div class="logo">
+        <svg><use href="#mm" width="100%" height="100%" /></svg>Megamind
+      </div>
+      <div id="themes" class="seg"></div>
+      <div class="grow"></div>
+      <div class="seg">
+        <button id="old" onclick="paint(current, true)">Antes</button
+        ><button id="new" onclick="paint(current, false)">Refinado</button>
+      </div>
+      <button class="download" id="download">Baixar JSON ↓</button>
+    </div>
+    <div class="app" id="app">
+      <aside class="rail">
+        <div class="bar"><i></i><i></i><i></i><span class="grow"></span><span data-icon="panel"></span></div>
+        <div class="railScroll grow">
+          <div class="field">
+            <svg><use href="#mm" width="100%" height="100%" /></svg>
+            <div class="grow">Search or run</div>
+            <small>⇧⌘P</small>
+          </div>
+          <div class="label">
+            <span class="grow">Spaces</span
+            ><button onclick="picker(true)" aria-label="Choose project" data-icon="plus"></button>
+          </div>
+          <div class="item active"><i></i><span class="grow">megamind-app</span><small>ux/themes</small></div>
+          <div class="item alt"><i></i><span class="grow">megamind</span><small>↑6</small></div>
+          <div class="item last"><i></i><span class="grow">agent</span><small>↑2</small></div>
+          <div class="railGroup">
+            <div class="label">
+              <span class="grow">MM Projects</span
+              ><button data-icon="expand" aria-label="Open MM Projects" onclick="picker(true)"></button>
+            </div>
+            <div class="scope" id="left"></div>
+            <div id="folders"></div>
+          </div>
+          <div class="railGroup">
+            <div class="label"><span class="grow">Agents</span><small>2 active</small></div>
+            <div class="item agent">
+              <span class="dot" style="background: var(--working)"></span><span class="grow">π · megamind-app</span
+              ><small>Waiting</small>
+            </div>
+            <div class="item agent">
+              <span class="dot"></span><span class="grow">π · agent</span><small>Ready</small>
+            </div>
+          </div>
+        </div>
+        <div class="row footer"><span data-icon="settings"></span><span class="grow">Settings</span>⌘,</div>
+      </aside>
+      <main>
+        <div class="row tabs">
+          <div class="row tab on">π &nbsp; megamind-app <span class="sub">×</span></div>
+          <span class="sub">π &nbsp; agent</span><span data-icon="plus"></span><span class="grow"></span
+          ><button id="toggle" aria-label="Toggle chat" onclick="chat()" data-icon="chat"></button>
+        </div>
+        <div class="row crumb">
+          <span data-icon="terminal"></span><b>Pi</b><span class="grow">~/Projects/megamind-app</span
+          ><span data-icon="branch"></span>ux/themes
+        </div>
+        <div class="terminal grow">
+          <b class="accent">π Megamind</b> <span class="sub"> / local workspace</span>
+          <div class="cmd">Check the six themes. Keep Núcleo at 21px and preserve edited theme files.</div>
+          <div>Reviewing the terminal, sidebar and chat.</div>
+          <div class="edit">
+            <b>themes</b> / <span id="file"></span><br /><br /><span>const</span> accent = <u id="hex"></u
+            ><br /><span>const</span> logoSize = <em>21</em><br /><b>preview</b>(theme, logoSize)
+          </div>
+          <div class="sub">$ bun test scripts/theme-import.test.ts</div>
+          <div style="margin-top: 10px">
+            <span class="done">✓</span> Import and export<br /><span class="done">✓</span> Preserve custom
+            colors<br /><span class="done">✓</span> Keep the selected theme
+          </div>
+          <div class="prompt"><span class="cursor"></span> Ask a follow-up…</div>
+        </div>
+        <div class="row status footer">
+          <span class="dot"></span>Connected<span class="grow"></span>Claude
+          <span class="meter" style="--p: 32%"></span>32% &nbsp; Codex<span class="meter" style="--p: 18%"></span
+          >18%
+        </div>
+      </main>
+      <section class="chat">
+        <header>
+          <b class="grow">Megamind</b
+          ><button class="btn" id="open" onclick="picker()"><span data-icon="folder"></span>MM Projects</button
+          ><button class="tablet" hidden onclick="chat()" data-icon="close" aria-label="Terminal"></button>
+        </header>
+        <div id="inbox" hidden class="inbox">
+          <b>For you</b
+          ><button class="item" onclick="conversation()">
+            <span class="face bot"
+              ><svg><use href="#mm" width="100%" height="100%" /></svg></span
+            ><span class="grow"><b>Design review</b><small>ARCA · megamind-app</small></span
+            ><span class="pill unread" id="pending">1</span>
+          </button>
+          <div class="railGroup">
+            <div class="label">Conversations</div>
+            <div class="item">
+              <span class="face mia">LM</span><span><b>Luiza</b><small>ARCA · agent</small></span>
+            </div>
+            <div class="item">
+              <span class="face me">OM</span><span><b>Web apps</b><small>Omni · general</small></span>
+            </div>
+          </div>
+        </div>
+        <div class="thread grow" id="thread">
+          <div class="row context">
+            <button data-icon="back" aria-label="Conversations" onclick="conversation()"></button>
+            <div class="grow"><b>Design review</b><small>ARCA &nbsp; / &nbsp; megamind-app</small></div>
+            <button class="btn" onclick="conversation()">For you<span class="pill" id="count">1</span></button>
+          </div>
+          <div class="chatbody grow" id="messages">
+            <div class="row rule">Today</div>
+            <div class="post">
+              <div class="face mia">LM</div>
+              <div>
+                <b>Luiza</b><small>10:14</small>
+                <p>Which themes made the shortlist?</p>
+              </div>
+            </div>
+            <div class="post">
+              <div class="face me">GM</div>
+              <div>
+                <b>You</b><small>10:16</small>
+                <p>White Paper, Dune, Lilac, Sakura, Deep Black and Carbon.</p>
+              </div>
+            </div>
+            <div class="post">
+              <div class="face bot">
+                <svg><use href="#mm" width="100%" height="100%" /></svg>
+              </div>
+              <div class="grow">
+                <b>Studio</b><span class="pill">Agent</span><small>10:19</small>
+                <p>All six are ready for review.</p>
+                <div class="request" id="request">
+                  <b>Share the previews?</b>
+                  <p>6 themes · ARCA only</p>
+                  <div class="row">
+                    <button class="primary" onclick="resolveTask(true)">Approve</button
+                    ><button onclick="resolveTask(false)">Decline</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <form class="composer" id="form">
+            <input aria-label="Message" autocomplete="off" placeholder="Message Design review…" id="message" />
+            <div class="row">
+              <span data-icon="plus"></span>@<span class="grow"></span><small>↵ Send</small
+              ><button class="primary" data-icon="up" aria-label="Send"></button>
+            </div>
+          </form>
+        </div>
+      </section>
+      <section class="picker" hidden id="picker">
+        <header>
+          <b class="grow">MM Projects</b
+          ><button onclick="picker(false)" aria-label="Close" data-icon="close"></button>
+        </header>
+        <label class="row query"
+          ><span data-icon="find"></span
+          ><input id="query" placeholder="Find a project or folder…" oninput="projectList()"
+        /></label>
+        <div id="scopes" class="scope"></div>
+        <div id="results"></div>
+        <footer>Assigned projects & local folders<span class="grow"></span>esc &nbsp; Close</footer>
+      </section>
+      <dialog id="space">
+        <h2 id="spaceTitle">New space</h2>
+        <b id="picked"></b>
+        <div id="details"></div>
+        <small>Preview only · No folders or spaces will be created.</small
+        ><button class="btn" onclick="$('space').close()">Back</button>
+      </dialog>
+    </div>
+    <footer class="note">
+      <b>Prévia de layout</b><span>Experimente MM Projects e o chat. Os dados são fictícios e nada é enviado.</span
+      ><span class="grow"></span><span id="contrast"></span>
+    </footer>
+    <script>
+      const palettes = {
+        "White Paper": {
+          slug: "white-paper",
+          ratio: 16.37,
+          before: {
+            background: "#ffffff",
+            foreground: "#19191a",
+            selection: "#dce6f8",
+            cursor: "#202126",
+            ansi: [
+              "#111112",
+              "#b8293a",
+              "#186647",
+              "#905708",
+              "#2457ac",
+              "#813b8a",
+              "#096577",
+              "#353535",
+              "#747474",
+              "#972230",
+              "#14543a",
+              "#764707",
+              "#1e478d",
+              "#6a3071",
+              "#075362",
+              "#19191a",
+            ],
+            colors: {
+              foreground: "#19191a",
+              chrome: "#f6f6f6",
+              canvas: "#fcfcfc",
+              raised: "#f2f2f2",
+              popover: "#ffffff",
+              hover: "#ececee",
+              selected: "#e2e3e6",
+              border: "#dcdcdf",
+              input: "#b5b6bb",
+              muted: "#53545a",
+              dim: "#646468",
+              accent: "#202126",
+              accent_foreground: "#ffffff",
+              solid: "#202126",
+              solid_foreground: "#ffffff",
+              ring: "#202126",
+              megamind: "#161719",
+              working: "#905708",
+              blocked: "#b8293a",
+              done: "#186647",
+              idle: "#646468",
+              unknown: "#646468",
+            },
+          },
+          after: {
+            background: "#ffffff",
+            foreground: "#1c2025",
+            selection: "#d4e4ff",
+            cursor: "#2454ae",
+            ansi: [
+              "#191d23",
+              "#b22b43",
+              "#146146",
+              "#87550c",
+              "#2356ac",
+              "#7c4190",
+              "#00656d",
+              "#3b414b",
+              "#67717d",
+              "#c12e46",
+              "#157250",
+              "#965904",
+              "#185ec6",
+              "#964397",
+              "#006978",
+              "#191c23",
+            ],
+            colors: {
+              chrome: "#f6f7f8",
+              canvas: "#fafbfc",
+              raised: "#f0f2f4",
+              popover: "#ffffff",
+              hover: "#e9ecef",
+              selected: "#dde3ea",
+              border: "#d7dce2",
+              input: "#a0a9b5",
+              muted: "#48525f",
+              dim: "#596372",
+              accent: "#1c2634",
+              megamind: "#121820",
+              working: "#7b4e00",
+              blocked: "#ac2b40",
+              done: "#146046",
+              foreground: "#1c2025",
+              accent_foreground: "#ffffff",
+              solid: "#1c2634",
+              ring: "#2454ae",
+              idle: "#596372",
+              unknown: "#596372",
+              solid_foreground: "#ffffff",
+            },
+          },
+        },
+        Dune: {
+          slug: "dune",
+          ratio: 13.39,
+          before: {
+            background: "#fcf9f3",
+            foreground: "#322e2a",
+            selection: "#e4d8c4",
+            cursor: "#994922",
+            ansi: [
+              "#38332e",
+              "#a43244",
+              "#286846",
+              "#895407",
+              "#305e94",
+              "#7f4282",
+              "#17686a",
+              "#5b544b",
+              "#766b5f",
+              "#bc3446",
+              "#23734d",
+              "#995512",
+              "#3668a2",
+              "#8b478b",
+              "#127071",
+              "#37322f",
+            ],
+            colors: {
+              chrome: "#f2ede4",
+              canvas: "#faf6ef",
+              popover: "#fffdf8",
+              raised: "#f7f1e7",
+              hover: "#eae3d7",
+              selected: "#e8dcce",
+              border: "#dbd2c4",
+              input: "#b9af9e",
+              muted: "#685f54",
+              dim: "#756a5d",
+              accent: "#964626",
+              accent_foreground: "#fffaf3",
+              megamind: "#924020",
+              working: "#945617",
+              blocked: "#b02e44",
+              done: "#21684c",
+            },
+          },
+          after: {
+            background: "#fdf9f1",
+            foreground: "#36291f",
+            selection: "#ecd4b8",
+            cursor: "#9a481e",
+            ansi: [
+              "#392b22",
+              "#a02f3e",
+              "#24654b",
+              "#81500a",
+              "#335988",
+              "#83466f",
+              "#116466",
+              "#584637",
+              "#786754",
+              "#b53741",
+              "#256f49",
+              "#91530a",
+              "#296495",
+              "#91487e",
+              "#136e6c",
+              "#32271f",
+            ],
+            colors: {
+              chrome: "#f2ebde",
+              canvas: "#faf5ea",
+              raised: "#f5ecde",
+              popover: "#fffdf8",
+              hover: "#ece3d4",
+              selected: "#e8d8c2",
+              border: "#ded0bb",
+              input: "#b7a388",
+              muted: "#665342",
+              dim: "#6b5948",
+              accent: "#8f401c",
+              megamind: "#8c3d17",
+              working: "#804c08",
+              blocked: "#a42e37",
+              done: "#215f49",
+              foreground: "#36291f",
+              accent_foreground: "#ffffff",
+              solid: "#8f401c",
+              ring: "#9a481e",
+              idle: "#6b5948",
+              unknown: "#6b5948",
+              solid_foreground: "#ffffff",
+            },
+          },
+        },
+        Lilac: {
+          slug: "lilac",
+          ratio: 13.82,
+          before: {
+            background: "#fbf9ff",
+            foreground: "#2d2342",
+            selection: "#e9dcff",
+            cursor: "#6237a4",
+            ansi: [
+              "#1f182d",
+              "#b1275b",
+              "#2e6a50",
+              "#865020",
+              "#384caf",
+              "#91358a",
+              "#1b6076",
+              "#463d59",
+              "#75707e",
+              "#91204b",
+              "#265742",
+              "#6e421a",
+              "#2e3e90",
+              "#772b71",
+              "#164f61",
+              "#2d2342",
+            ],
+            colors: {
+              foreground: "#2d2342",
+              chrome: "#f0eafb",
+              canvas: "#f7f3ff",
+              raised: "#f0e9ff",
+              popover: "#ffffff",
+              hover: "#e9e1fa",
+              selected: "#dfcff7",
+              border: "#d8cbec",
+              input: "#b99cd7",
+              muted: "#5e5074",
+              dim: "#625870",
+              accent: "#6237a4",
+              accent_foreground: "#ffffff",
+              solid: "#6237a4",
+              solid_foreground: "#ffffff",
+              ring: "#6237a4",
+              megamind: "#592693",
+              working: "#854f20",
+              blocked: "#aa2557",
+              done: "#2d674e",
+              idle: "#625870",
+              unknown: "#625870",
+            },
+          },
+          after: {
+            background: "#fbfaff",
+            foreground: "#2d2640",
+            selection: "#ded5fc",
+            cursor: "#6537bb",
+            ansi: [
+              "#231934",
+              "#ae2856",
+              "#206550",
+              "#81500c",
+              "#3554ac",
+              "#883b96",
+              "#136270",
+              "#4d4263",
+              "#726687",
+              "#bf325f",
+              "#1f714f",
+              "#925515",
+              "#365cca",
+              "#9441a6",
+              "#106c7e",
+              "#2d2041",
+            ],
+            colors: {
+              chrome: "#f1edfb",
+              canvas: "#f7f5ff",
+              raised: "#f0ebfb",
+              popover: "#fefeff",
+              hover: "#e9e4f7",
+              selected: "#dfd5f8",
+              border: "#d9d0eb",
+              input: "#ac9dcc",
+              muted: "#54466c",
+              dim: "#645879",
+              accent: "#5b35a0",
+              megamind: "#573199",
+              working: "#784705",
+              blocked: "#a92a54",
+              done: "#196348",
+              foreground: "#2d2640",
+              accent_foreground: "#ffffff",
+              solid: "#5b35a0",
+              ring: "#6537bb",
+              idle: "#645879",
+              unknown: "#645879",
+              solid_foreground: "#ffffff",
+            },
+          },
+        },
+        Sakura: {
+          slug: "sakura",
+          ratio: 13.1,
+          before: {
+            background: "#fff9fa",
+            foreground: "#3b222e",
+            selection: "#ffd9e8",
+            cursor: "#9f2757",
+            ansi: [
+              "#28171f",
+              "#b02145",
+              "#216649",
+              "#8d520f",
+              "#385b93",
+              "#8b378b",
+              "#116466",
+              "#533c46",
+              "#7c7075",
+              "#901b39",
+              "#1b543c",
+              "#74430c",
+              "#2e4b79",
+              "#722d72",
+              "#0e5254",
+              "#3b222e",
+            ],
+            colors: {
+              foreground: "#3b222e",
+              chrome: "#f9e8ed",
+              canvas: "#fff2f6",
+              raised: "#f9e5ef",
+              popover: "#ffffff",
+              hover: "#f4dce5",
+              selected: "#f4cddf",
+              border: "#e9c6d3",
+              input: "#ca8fa5",
+              muted: "#734654",
+              dim: "#72555e",
+              accent: "#9f2757",
+              accent_foreground: "#ffffff",
+              solid: "#9f2757",
+              solid_foreground: "#ffffff",
+              ring: "#9f2757",
+              megamind: "#91224b",
+              working: "#89500f",
+              blocked: "#b02145",
+              done: "#216649",
+              idle: "#72555e",
+              unknown: "#72555e",
+            },
+          },
+          after: {
+            background: "#fffafb",
+            foreground: "#3d2834",
+            selection: "#f8d3df",
+            cursor: "#a82e59",
+            ansi: [
+              "#2d1826",
+              "#b12340",
+              "#166655",
+              "#86510a",
+              "#3a5c9b",
+              "#843e88",
+              "#05636c",
+              "#59404d",
+              "#826674",
+              "#bf244c",
+              "#14705b",
+              "#97580d",
+              "#4069ac",
+              "#9b4288",
+              "#116b76",
+              "#3c2132",
+            ],
+            colors: {
+              chrome: "#f9edf0",
+              canvas: "#fdf5f7",
+              raised: "#f9eaf0",
+              popover: "#fffefe",
+              hover: "#f3e2e9",
+              selected: "#f1d5df",
+              border: "#e7ced7",
+              input: "#c79bac",
+              muted: "#674352",
+              dim: "#795665",
+              accent: "#98284e",
+              megamind: "#91234d",
+              working: "#834c10",
+              blocked: "#aa273a",
+              done: "#186052",
+              foreground: "#3d2834",
+              accent_foreground: "#ffffff",
+              solid: "#98284e",
+              ring: "#a82e59",
+              idle: "#795665",
+              unknown: "#795665",
+              solid_foreground: "#ffffff",
+            },
+          },
+        },
+        "Deep Black": {
+          slug: "deep-black",
+          ratio: 18.07,
+          before: {
+            background: "#000000",
+            foreground: "#f6f6f6",
+            selection: "#313131",
+            cursor: "#f4f4f4",
+            ansi: [
+              "#454545",
+              "#ff8f96",
+              "#88dfaa",
+              "#f5cc80",
+              "#92baff",
+              "#d0a6ec",
+              "#7bdbdd",
+              "#d8d8d8",
+              "#757575",
+              "#ffa3a9",
+              "#9de5b9",
+              "#f7d597",
+              "#a6c6ff",
+              "#d8b6ef",
+              "#93e1e3",
+              "#fbfbfb",
+            ],
+            colors: {
+              foreground: "#f6f6f6",
+              chrome: "#000000",
+              canvas: "#060606",
+              raised: "#101010",
+              popover: "#0d0d0d",
+              hover: "#191919",
+              selected: "#282828",
+              border: "#262626",
+              input: "#464646",
+              muted: "#b2b2b2",
+              dim: "#909090",
+              accent: "#f4f4f4",
+              accent_foreground: "#08090c",
+              solid: "#f4f4f4",
+              solid_foreground: "#08090c",
+              ring: "#f4f4f4",
+              megamind: "#ffffff",
+              working: "#f5cc80",
+              blocked: "#ff8f96",
+              done: "#88dfaa",
+              idle: "#909090",
+              unknown: "#909090",
+            },
+          },
+          after: {
+            background: "#000000",
+            foreground: "#eceef1",
+            selection: "#303b50",
+            cursor: "#ffffff",
+            ansi: [
+              "#44464d",
+              "#ff8999",
+              "#84daa9",
+              "#f2c67b",
+              "#8db9ff",
+              "#c6a2f1",
+              "#74d6de",
+              "#cfd2d9",
+              "#868b95",
+              "#ffa4ac",
+              "#a3ebc2",
+              "#ffdb97",
+              "#a8cfff",
+              "#d9bfff",
+              "#94edf4",
+              "#ffffff",
+            ],
+            colors: {
+              chrome: "#000000",
+              canvas: "#070809",
+              raised: "#111214",
+              popover: "#161719",
+              hover: "#17181b",
+              selected: "#26292f",
+              border: "#292c31",
+              input: "#565961",
+              muted: "#afb3bb",
+              dim: "#9297a1",
+              accent: "#f1f3f6",
+              megamind: "#ffffff",
+              working: "#f3cb83",
+              blocked: "#ff8898",
+              done: "#86dfb2",
+              foreground: "#eceef1",
+              accent_foreground: "#101215",
+              solid: "#f1f3f6",
+              ring: "#ffffff",
+              idle: "#9297a1",
+              unknown: "#9297a1",
+              solid_foreground: "#101215",
+            },
+          },
+        },
+        Carbon: {
+          slug: "carbon",
+          ratio: 14.32,
+          before: {
+            background: "#1a1d20",
+            foreground: "#f0f0ee",
+            selection: "#4b3a30",
+            cursor: "#ffa467",
+            ansi: [
+              "#56585a",
+              "#ff8884",
+              "#abd980",
+              "#ffc472",
+              "#83baf5",
+              "#dba8f1",
+              "#76d2d6",
+              "#d6d7d5",
+              "#848586",
+              "#ff9d9a",
+              "#bae097",
+              "#ffcf8b",
+              "#99c6f7",
+              "#e1b8f4",
+              "#8fdadd",
+              "#f9f9f8",
+            ],
+            colors: {
+              foreground: "#f0f0ee",
+              chrome: "#111416",
+              canvas: "#1f2326",
+              raised: "#292d30",
+              popover: "#262a2d",
+              hover: "#303539",
+              selected: "#44362f",
+              border: "#393d40",
+              input: "#565b5d",
+              muted: "#babbbd",
+              dim: "#a2a3a4",
+              accent: "#ffa467",
+              accent_foreground: "#08090c",
+              solid: "#ffa467",
+              solid_foreground: "#08090c",
+              ring: "#ffa467",
+              megamind: "#ffb582",
+              working: "#ffc472",
+              blocked: "#ff8884",
+              done: "#abd980",
+              idle: "#a2a3a4",
+              unknown: "#a2a3a4",
+            },
+          },
+          after: {
+            background: "#191c20",
+            foreground: "#e9ebee",
+            selection: "#554031",
+            cursor: "#ffaa67",
+            ansi: [
+              "#50565f",
+              "#ff8e88",
+              "#96d8ab",
+              "#f3c373",
+              "#88bff9",
+              "#d0a6ee",
+              "#79d2d4",
+              "#ced2d8",
+              "#8b95a1",
+              "#ffac9d",
+              "#b2e7bd",
+              "#ffda8b",
+              "#a1cdff",
+              "#e4bdf8",
+              "#91e8e7",
+              "#f8f9fb",
+            ],
+            colors: {
+              chrome: "#111417",
+              canvas: "#1d2025",
+              raised: "#272c32",
+              popover: "#2c3036",
+              hover: "#2b3036",
+              selected: "#413328",
+              border: "#373d45",
+              input: "#616c77",
+              muted: "#b1bac5",
+              dim: "#9ba5b1",
+              accent: "#ffa564",
+              megamind: "#ffb777",
+              working: "#f2c36f",
+              blocked: "#ff918d",
+              done: "#90d9ac",
+              foreground: "#e9ebee",
+              accent_foreground: "#101215",
+              solid: "#ffa564",
+              ring: "#ffaa67",
+              idle: "#9ba5b1",
+              unknown: "#9ba5b1",
+              solid_foreground: "#101215",
+            },
+          },
+        },
+      };
+      const paths = {
+        panel: "M3 4h18v16H3zM10 4v16",
+        plus: "M12 4v16M4 12h16",
+        expand: "M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6",
+        settings: "M6 3v18M18 3v18M3 9h6M15 15h6",
+        terminal: "M3 4h18v16H3zM7 9l3 3-3 3m6 0h4",
+        branch: "M6 3v14M6 16q11 0 11-9M14 5a3 3 0 1 0 6 0a3 3 0 1 0-6 0M3 19a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
+        chat: "M4 4h16v13H9l-5 4zM8 9h8M8 13h5",
+        folder: "M2 6V4h7l3 3h10v13H2Z",
+        back: "M15 5l-7 7 7 7",
+        up: "M5 12l7-7 7 7M12 5v15",
+        close: "M6 6l12 12M18 6 6 18",
+        find: "M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0M16 16l5 5",
+      };
+      const $ = (id) => document.getElementById(id),
+        icon = (n) =>
+          `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[n]}"/></svg>`;
+      document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = icon(el.dataset.icon)));
+      let current = "Dune",
+        before = false,
+        scope = "All",
+        source = "ARCA";
+      function paint(name, old = before) {
+        current = name;
+        before = old;
+        const item = palettes[name],
+          t = item[old ? "before" : "after"];
+        const css = {
+          ...t.colors,
+          background: t.background,
+          foreground: t.colors.foreground ?? t.foreground,
+          terminal: t.foreground,
+          cursor: t.cursor,
+          solid: t.colors.solid ?? t.foreground,
+          solid_foreground: t.colors.solid_foreground ?? t.background,
+          ring: t.colors.ring ?? t.cursor,
+        };
+        t.ansi.forEach((c, i) => (css["ansi" + i] = c));
+        for (const [k, v] of Object.entries(css)) document.documentElement.style.setProperty("--" + k, v);
+        $("themes").innerHTML = Object.keys(palettes)
+          .map(
+            (k) =>
+              `<button class="${k === current ? "on" : ""}" onclick="paint('${k}')"><div class="swatch" style="background:${palettes[k].after.colors.megamind}"></div>${k}</button>`,
+          )
+          .join("");
+        $("old").classList.toggle("on", old);
+        $("new").classList.toggle("on", !old);
+        $("file").textContent = "mm-" + item.slug + ".json";
+        $("hex").textContent = JSON.stringify(css.accent);
+        $("contrast").textContent = old ? "Paleta original" : "Contraste do terminal · " + item.ratio + ":1";
+        $("download").textContent = old ? "Baixar original ↓" : "Baixar JSON ↓";
+      }
+      $("download").onclick = () => {
+        const item = palettes[current],
+          a = document.createElement("a");
+        a.href =
+          "data:application/json;charset=utf-8," +
+          encodeURIComponent(JSON.stringify(item[before ? "before" : "after"], null, 2) + "\n");
+        a.download = item.slug + (before ? "-original" : "-refinado") + ".json";
+        a.click();
+      };
+      const groups = {
+        ARCA: [
+          ["Megamind App", "3 spaces"],
+          ["Megamind", "1 space"],
+          ["Agent", "2 spaces"],
+        ],
+        Omni: [
+          ["Web apps", "2 spaces"],
+          ["Mobile apps", "No spaces"],
+        ],
+        Personal: [
+          ["Experiments", "~/Projects"],
+          ["Add folder…", "Local directory"],
+        ],
+      };
+      function renderScope(id, keys, active, fn) {
+        $(id).innerHTML = keys
+          .map((x) => `<button class="${x === active ? "on" : ""}" onclick="${fn}('${x}')">${x}</button>`)
+          .join("");
+      }
+      const project = (org, i, mini = false) =>
+        `<button class="item ${mini ? "" : "project"}" onclick="newSpace('${org}',${i})">${icon("folder")}<span class="grow">${groups[org][i][0]}</span><small>${mini ? (groups[org][i][1].match(/^\d+/)?.[0] ?? "") : groups[org][i][1]}</small></button>`;
+      function sidebar(n) {
+        source = n;
+        renderScope("left", Object.keys(groups), n, "sidebar");
+        $("folders").innerHTML = groups[n].map((_, i) => project(n, i, true)).join("");
+      }
+      function picker(on = $("picker").hidden) {
+        $("picker").hidden = !on;
+        $("open").setAttribute("aria-expanded", on);
+        if (on) {
+          $("query").value = "";
+          projectList("All");
+          $("query").focus();
+        }
+      }
+      function projectList(n = scope) {
+        scope = n;
+        renderScope("scopes", ["All", ...Object.keys(groups)], scope, "projectList");
+        let q = $("query").value.trim().toLowerCase();
+        $("results").innerHTML =
+          Object.keys(groups)
+            .filter((org) => scope === "All" || org === scope)
+            .map((org) => {
+              let rows = groups[org]
+                .map(([name], i) => ((org + " " + name).toLowerCase().includes(q) ? project(org, i) : ""))
+                .join("");
+              return rows ? `<div class="org">${org}</div>` + rows : "";
+            })
+            .join("") || '<p class="sub">No matching projects</p>';
+      }
+      function newSpace(org, index) {
+        const [title] = groups[org][index],
+          add = title === "Add folder…";
+        picker(false);
+        $("spaceTitle").textContent = add ? "Add folder" : "New space";
+        $("picked").textContent = org + " / " + title;
+        $("details").textContent = add
+          ? "Next: choose a directory on this Mac."
+          : "Continue with the existing space setup for this project.";
+        $("space").showModal();
+      }
+      function conversation() {
+        const show = $("inbox").hidden;
+        $("inbox").hidden = !show;
+        $("thread").hidden = show;
+      }
+      function chat() {
+        const hide = $("app").classList.toggle("hideChat");
+        $("toggle").classList.toggle("on", !hide);
+        picker(false);
+      }
+      function resolveTask(ok) {
+        $("request").textContent = (ok ? "Approved" : "Declined") + " · Preview only";
+        $("count").hidden = true;
+        $("pending").hidden = true;
+      }
+      $("form").onsubmit = (e) => {
+        e.preventDefault();
+        const text = $("message").value.trim();
+        if (!text) return;
+        const row = document.createElement("div");
+        row.className = "post";
+        row.innerHTML = '<div class="face me">GM</div><div><b>You</b><small>Preview</small><p></p></div>';
+        row.querySelector("p").textContent = text;
+        $("messages").append(row);
+        $("message").value = "";
+        $("messages").scrollTop = $("messages").scrollHeight;
+      };
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") picker(false);
+        if (e.target === $("query") && e.key === "Enter") $("results").querySelector("button")?.click();
+      });
+      document.addEventListener("pointerdown", (e) => {
+        if (!e.target.closest(".picker,button")) picker(false);
+      });
+      sidebar(source);
+      paint(current);
+      $("toggle").classList.add("on");
+    </script>
+  </body>
+</html>
