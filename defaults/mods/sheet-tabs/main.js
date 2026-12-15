@@ -337,7 +337,7 @@ export default class Tabs extends View {
         .child(side === "left" ? `‹ ${hidden.length}` : `${hidden.length} ›`));
     const rect = PathBuilder.fill().move_to("0%", "0%").line_to("100%", "0%").line_to("100%", "100%").line_to("0%", "100%").close().build();
     const fade = side => div().absolute().top(0).h_full().w(36).when(side === "left", el => el.left(0)).when(side === "right", el => el.right(0))
-      .child(globalThis.window.paint_path(rect, Background.linear_gradient(side === "left" ? 270 : 90, `${t.chrome}00`, t.chrome)).absolute().top(0).left(0).size_full());
+      .child(globalThis.window.paint_path(rect, Background.linear_gradient(side === "left" ? 270 : 90, `${t.chrome.slice(0, 7)}00`, t.chrome)).absolute().top(0).left(0).size_full());
     const panel = findNode(root, "panel"), body = findNode(root, "panel-body");
     // The existing Megamind palette action toggles space-side. Inside this
     // stack the parent (not the chat view) must hide to release its width.

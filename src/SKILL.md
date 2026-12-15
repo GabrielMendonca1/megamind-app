@@ -207,8 +207,11 @@ those files or the generated guide. The app rewrites them on start.
   or the folder beside search. Filter by name or path within a company or Personal.
   Files, Changes and Megamind share the right panel on `megamind`. Select
   `files`, `changes` or `space-side` in `panel-body`, then show `panel`.
-  In Settings > Look, Background paints only the gaps between tiles; Custom
-  takes `#RRGGBB`. Theme changes are separate, per layout and appearance.
+  In Settings > Look > Background, Minimal follows the palette. Images
+  (`desk_background: "dusk"`) offers wallpapers and local PNG, JPEG or WebP files.
+  The image path is saved on `desk.background` without copying the file; choosing
+  another fill keeps it. Custom takes `#RRGGBB`. Themes are separate, per layout
+  and appearance. `megamind-light` and `megamind-dark` keep terminal fills solid.
 - A layout can declare switches and short choices with root `options`.
   Settings > Look shows them for the active layout. Choices live in
   `settings.json` under `layouts.<layout name>`. Mods read the resolved

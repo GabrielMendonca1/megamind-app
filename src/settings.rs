@@ -96,18 +96,18 @@ fn preset(name: &str) -> Option<&'static Palette> {
 /// The shipped theme files (defaults/themes), written to `themes/` when missing.
 const THEMES: &[(&str, &str)] = &[
     ("atom-one-dark", include_str!("../defaults/themes/atom-one-dark.json")),
+    ("megamind-dark", include_str!("../defaults/themes/megamind-dark.json")),
+    ("megamind-light", include_str!("../defaults/themes/megamind-light.json")),
     ("mm-aurora", include_str!("../defaults/themes/mm-aurora.json")),
     ("mm-carbon", include_str!("../defaults/themes/mm-carbon.json")),
-    ("mm-deep-black", include_str!("../defaults/themes/mm-deep-black.json")),
     ("mm-dune", include_str!("../defaults/themes/mm-dune.json")),
     ("mm-iris", include_str!("../defaults/themes/mm-iris.json")),
     ("mm-lilac", include_str!("../defaults/themes/mm-lilac.json")),
     ("mm-sakura", include_str!("../defaults/themes/mm-sakura.json")),
-    ("mm-white-paper", include_str!("../defaults/themes/mm-white-paper.json")),
     ("win98", include_str!("../defaults/themes/win98.json")),
 ];
 pub const SHIPPED_THEMES: &[&str] = &[
-    "atom-one-dark", "mm-aurora", "mm-carbon", "mm-deep-black", "mm-dune", "mm-iris", "mm-lilac", "mm-sakura", "mm-white-paper", "win98",
+    "atom-one-dark", "megamind-dark", "megamind-light", "mm-aurora", "mm-carbon", "mm-dune", "mm-iris", "mm-lilac", "mm-sakura", "win98",
 ];
 
 /// `themes/<name>.json`: a palette, plus `colors` overrides like settings.json's.

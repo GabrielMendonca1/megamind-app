@@ -6,6 +6,8 @@ import { starterTheme, themeFile } from "./theme-import.js";
 const I = (name) => `frame/settings/${name}.svg`;
 
 const LOOKS = { megamind: "Megamind", main: "Herdr", terminals: "Terminals", win98: "Herdr 98" };
+const WALLPAPERS = ["Dusk", "Relief", "Obsidian", "Dunes", "Copper", "Silk", "Iris", "Terraces", "Boreal", "Petals", "Filament"];
+const wallpaper = id => `mods/mm-desk/${id === "dusk" ? "" : "wallpapers/"}${id}.webp`;
 const APPEARANCES = [
   [null, "System"],
   ["light", "Light"],
@@ -141,6 +143,54 @@ export const lookPage = {
           })))));
   },
 
+  // The Images mode (formerly Dusk) leaves the desk's saved background unmasked.
+  // Re-read after the native picker: focus, layout and pane sizes may have changed.
+  setDeskImage(path, cx) {
+    if (shared("layout") !== "megamind" || layoutOptions().desk_background !== "dusk") return;
+    const tree = layout();
+    const desk = tree?.children?.find(n => n.id === "desk");
+    if (!desk) return;
+    desk.background = { image: path, fit: "cover" };
+    run("layout.set", { layout: tree });
+    this.wallpaperError = null;
+    cx.notify();
+  },
+
+  pickDeskImage(cx) {
+    if (this.pickingWallpaper) return;
+    this.pickingWallpaper = true;
+    cx.spawn(async cx => {
+      try {
+        const [path] = await pickFiles({ prompt: "Choose wallpaper" }) ?? [];
+        if (!path) return;
+        if (!/\.(png|jpe?g|webp)$/i.test(path)) throw Error("Choose a PNG, JPEG or WebP image.");
+        this.setDeskImage(path, cx);
+      } catch (e) {
+        this.wallpaperError = String(e?.message ?? e);
+      } finally {
+        this.pickingWallpaper = false;
+        cx.notify();
+      }
+    });
+  },
+
+  wallpaperRow(t, path) {
+    const current = WALLPAPERS.find(label => wallpaper(label.toLowerCase()) === path) ?? path?.split(/[\\/]/).pop();
+    return v_flex().w_full().px(14).py(10).gap(6)
+      .child(h_flex().w_full().items_center().gap(8)
+        .child(div().flex_1().min_w(0).truncate().text_size(13).text_color(t.foreground).child(current || "Wallpaper"))
+        .child(this.button(t, "st-wallpaper-file", "Choose file…", (_e, cx) => this.pickDeskImage(cx))))
+      .child(h_flex().w_full().flex_wrap().gap(3).children(WALLPAPERS.map(label => {
+        const id = label.toLowerCase(), src = wallpaper(id), selected = src === path;
+        return this.pickerTile(t, selected).id(`st-wallpaper-${id}`).w(78).role("button")
+          .accessibility_label(label).aria_selected(selected).tooltip(label)
+          .on_click((_e, cx) => this.setDeskImage(src, cx))
+          .child(image(`mods/mm-desk/wallpapers/${id}-sm.webp`).w(68).h(42).rounded(4));
+      })))
+      .child(this.wallpaperError ? this.notice(t, this.wallpaperError)
+        : div().text_size(11.5).text_color(t.muted).child("PNG, JPEG or WebP. Keep your file in place; it isn't copied."));
+  },
+
   applyDeskColor(cx) {
     const color = this.deskColor.value().trim();
     this.change(p => {
@@ -207,7 +257,11 @@ export const lookPage = {
         const choices = isSwitch ? [{ value: "off", label: "Off" }, { value: "on", label: "On" }] : option.choices;
         const control = this.layoutOptionPicker(t, id, choices, availability ? availability.active : value, choose, blocked);
         const row = this.row(t, option.label, description, control, `layout:${name}:${key}`);
-        return name === "megamind" && key === "desk_background" && value === "custom" ? [row, this.deskColorRow(t)] : row;
+        if (name === "megamind" && key === "desk_background") {
+          if (value === "custom") return [row, this.deskColorRow(t)];
+          if (value === "dusk") return [row, this.wallpaperRow(t, shown.children?.find(n => n.id === "desk")?.background?.image)];
+        }
+        return row;
       })));
   },
 
@@ -293,7 +347,7 @@ export const lookPage = {
             .accessibility_label(label)
             .aria_selected(on)
             .tooltip(label)
-            .w(name.startsWith("mm-") ? 114 : 90)
+            .w(name.startsWith("mm-") || name.startsWith("megamind-") ? 114 : 90)
             .on_click((_e, cx) => {
               run("app.theme", { name });
               cx.notify();

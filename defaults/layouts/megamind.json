@@ -14,16 +14,18 @@
     "desk_background": {
       "kind": "choice",
       "label": "Background",
-      "description": "Behind the tiles, not inside terminals.",
-      "default": "dusk",
+      "description": "Choose a wallpaper or a fill, independent of the terminal theme.",
+      "default": "minimal",
       "choices": [
-        {"value": "dusk", "label": "Dusk"},
+        {"value": "minimal", "label": "Minimal"},
+        {"value": "dusk", "label": "Images"},
         {"value": "theme", "label": "Theme"},
         {"value": "blend", "label": "Blend"},
         {"value": "accent", "label": "Accent"},
         {"value": "custom", "label": "Custom"}
       ],
       "set": {
+        "minimal": {"desk": {"background": {"gradient": ["input", "canvas"], "angle": 148}}},
         "theme": {"desk": {"background": "canvas"}},
         "blend": {"desk": {"background": {"gradient": ["ansi5", "ansi4"], "angle": 137}}},
         "accent": {"desk": {"background": "accent"}},
@@ -138,7 +140,8 @@
                   "id": "spaces",
                   "size": {"weight": 1},
                   "content": {"mod": "sheet-side", "props": {"part": "spaces", "desk": true}},
-                  "background": "chrome",
+                  "background": {"gradient": ["raised", "chrome"], "angle": 154},
+                  "shadow": "sm",
                   "border": {"width": 2, "color": "border"},
                   "min": 74
                 },
@@ -148,7 +151,8 @@
                   "min": 40,
                   "size": {"weight": 1},
                   "content": {"mod": "sheet-side", "props": {"part": "agents", "desk": true}},
-                  "background": "chrome",
+                  "background": {"gradient": ["raised", "chrome"], "angle": 154},
+                  "shadow": "sm",
                   "border": {"width": 2, "color": "border"}
                 }
               ],
@@ -160,7 +164,8 @@
               "type": "block",
               "size": {"px": 76},
               "content": {"mod": "mm-desk", "props": {"part": "footer"}},
-              "background": "chrome",
+              "background": {"gradient": ["raised", "chrome"], "angle": 154},
+              "shadow": "sm",
               "border": {"width": 2, "color": "border"}
             }
           ],
@@ -177,7 +182,8 @@
               "type": "block",
               "size": {"px": 36},
               "content": {"mod": "sheet-tabs", "props": {"desk": true}},
-              "background": "chrome",
+              "background": {"gradient": ["raised", "chrome"], "angle": 154},
+              "shadow": "sm",
               "border": {"width": 2, "color": "border"}
             },
             {
@@ -237,7 +243,8 @@
                     }
                   ],
                   "border": {"width": 2, "color": "border"},
-                  "background": "background"
+                  "background": {"gradient": ["raised", "chrome"], "angle": 154},
+                  "shadow": "sm"
                 }
               ]
             }

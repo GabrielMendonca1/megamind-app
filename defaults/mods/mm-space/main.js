@@ -217,7 +217,7 @@ export default class MegamindChat extends View {
         .child(div().flex_1()).when(Boolean(box), (el) => el.child(stop(h_flex().id("mm-auto").gap(6).items_center().cursor_pointer()
           .on_click((_e, cx) => h.autoReply(cx, !box.auto))
           .child(text(12, t.muted, "Auto-reply"))
-          .child(div().w(26).h(15).p(2).rounded(8).flex().when(box.auto, (el) => el.justify_end()).bg(box.auto ? t.done : t.border).child(div().size(11).rounded(6).bg(t.background)))))))
+          .child(div().w(26).h(15).p(2).rounded(8).flex().when(box.auto, (el) => el.justify_end()).bg(box.auto ? t.done : t.input).child(div().size(11).rounded(6).bg(t.background)))))))
       .children(drafts.map((o) => card("ob-" + o.id).child(head(o.to_name || "Someone", "· answer ready", ""))
         .child(text(12.5, t.foreground, o.title).truncate())
         .child(text(12.5, t.muted, lines(o.result).join(" ")).px(8).py(6).rounded(6).bg(t.raised))
@@ -329,6 +329,6 @@ export default class MegamindChat extends View {
     const t = theme();
     if (this.share) return this.shareView(t);
     if (!checking() && this.hub.account && shared("mm.catalog")?.account !== this.hub.account) this.hub.reset(null);
-    return v_flex().id("mm-space").size_full().bg(t.chrome).text_color(t.foreground).text_size(props()?.desk ? 12 : 13).child(this.hub.open ? this.conversation(t) : this.list(t));
+    return v_flex().id("mm-space").size_full().when(!props()?.desk, el => el.bg(t.chrome)).text_color(t.foreground).text_size(props()?.desk ? 12 : 13).child(this.hub.open ? this.conversation(t) : this.list(t));
   }
 }

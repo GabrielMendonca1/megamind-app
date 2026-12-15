@@ -235,8 +235,13 @@ Projects list in its sidebar. Project linking, personal folders, New space, gues
 links and chat use the same mods and accounts as `main`, not a separate catalog.
 
 Settings > Look > Megamind options changes the background behind tiles
-without recoloring terminals. Choose Dusk (the bundled wallpaper), Theme,
-Blend, Accent or Custom (enter `#RRGGBB` and Apply). A custom fill uses
+without recoloring terminals. Minimal (the default) follows the palette.
+Images offers eleven wallpapers or **Choose file…** for a local PNG, JPEG or
+WebP. The image stays in place: its path is a saved click on `desk.background`
+(`layout.set`, `fit: "cover"`), not a copy. Selecting another fill leaves it
+intact; returning to Images (`desk_background: "dusk"`, originally Dusk) shows
+it again. Layout reset clears the saved image. Other fills are Theme, Blend,
+Accent and Custom (enter `#RRGGBB` and Apply). A custom fill uses
 `colors.mm_desk` in settings.json, e.g. `"mm_desk":"#384660"`. Set it before
 choosing `custom` by hand. `layouts.megamind` stores `desk_background`,
 `tile_spacing` (`"4"`, `"7"`, `"10"`, `"14"`), `space_marks` and `helpers`.
@@ -542,8 +547,10 @@ layout's look and a block can differ:
 - `themes/<name>.json`: `{ "background", "foreground", "selection",
   "cursor"?, "ansi": [16 colors], "colors"?: {...} }`, all `#rrggbb`; panel
   colors are derived from these, `colors` overrides them. Herdr ships
-  `atom-one-dark`, `mm-aurora`, `mm-carbon`, `mm-deep-black`, `mm-iris` (dark)
-  and `mm-dune`, `mm-lilac`, `mm-sakura`, `mm-white-paper` (light).
+  `atom-one-dark`, `megamind-dark`, `mm-aurora`, `mm-carbon`, `mm-iris` (dark)
+  and `megamind-light`, `mm-dune`, `mm-lilac`, `mm-sakura` (light).
+  Megamind Light and Dark use translucent chrome (`colors` also accepts
+  `#rrggbbaa`) and solid white or black terminals. All tiles stay square.
   MM Dune updates only if the installed file still matches the shipped original.
   Settings → Look → Theme → Copy template starts a theme with the current
   terminal and logo colors. Save it under a new `.json` name. Import JSON copies

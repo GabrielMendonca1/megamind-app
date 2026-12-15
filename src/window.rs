@@ -10409,7 +10409,8 @@ export default class Probe extends View { render() { return div().child("probe")
         use crate::layout::Content;
         let root = super::default_layout("megamind");
         assert_eq!(root.title.as_deref(), Some("Megamind"));
-        for background in ["dusk", "theme", "blend", "accent", "custom"] {
+        assert_eq!(root.resolve_options(&json!({}))["desk_background"], "minimal");
+        for background in ["minimal", "dusk", "theme", "blend", "accent", "custom"] {
             let prefs = root.resolve_options(&json!({"desk_background":background,"tile_spacing":"7"}));
             let shown = root.project_options(&root, &prefs, |_| true).unwrap().tree;
             let list = shown.find("sidebar-lists").unwrap();
@@ -10422,12 +10423,33 @@ export default class Probe extends View { render() { return div().child("probe")
             let desk = shown.find("desk").unwrap();
             let paint = serde_json::to_value(&desk.background).unwrap();
             match background {
+                "minimal" => assert_eq!(paint["gradient"], json!(["input", "canvas"])),
                 "dusk" => assert_eq!(paint["image"], "mods/mm-desk/dusk.webp"),
                 "blend" => assert_eq!(paint["gradient"], json!(["ansi5", "ansi4"])),
                 "theme" => assert_eq!(paint, "canvas"),
                 "custom" => assert_eq!(paint, "mm_desk"),
                 _ => assert_eq!(paint, "accent"),
             }
+        }
+    }
+
+    #[test]
+    fn megamind_images_survive_fill_changes_and_restore_as_a_background_click() {
+        use serde_json::json;
+        let file = super::default_layout("megamind");
+        let mut picked = file.clone();
+        let image = json!({"image":"/photos/My wallpaper.png", "fit":"cover"});
+        picked.find_mut("desk").unwrap().background = Some(serde_json::from_value(image.clone()).unwrap());
+        assert!(super::layout_sync::without_clicks(&file, &picked) == file);
+        let state = super::layout_sync::State::between(&file, &picked);
+        assert!(state.theme.is_none());
+        let mut restored = file.clone();
+        state.apply(&mut restored);
+        for mode in ["dusk", "minimal", "custom", "dusk"] {
+            let prefs = restored.resolve_options(&json!({"desk_background":mode}));
+            let shown = restored.project_options(&file, &prefs, |_| true).unwrap().tree;
+            let paint = serde_json::to_value(&shown.find("desk").unwrap().background).unwrap();
+            assert_eq!(paint == image, mode == "dusk");
         }
     }
 
