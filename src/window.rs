@@ -10404,7 +10404,7 @@ export default class Probe extends View { render() { return div().child("probe")
     }
 
     #[test]
-    fn megamind_desk_options_keep_projects_and_their_stack() {
+    fn megamind_desk_keeps_the_catalog_in_the_title_bar() {
         use serde_json::json;
         use crate::layout::Content;
         let root = super::default_layout("megamind");
@@ -10414,7 +10414,8 @@ export default class Probe extends View { render() { return div().child("probe")
             let shown = root.project_options(&root, &prefs, |_| true).unwrap().tree;
             let list = shown.find("sidebar-lists").unwrap();
             assert_eq!(list.gap, Some(7.0));
-            assert_eq!(list.children().iter().map(|n| n.id.as_str()).collect::<Vec<_>>(), ["spaces", "megamind", "agents"]);
+            assert_eq!(list.children().iter().map(|n| n.id.as_str()).collect::<Vec<_>>(), ["spaces", "agents"]);
+            assert!(shown.find("topbar").unwrap().find("megamind").is_some());
             for (id, module) in [("megamind", "mm-projects"), ("space-side", "mm-space"), ("usage", "mm-usage")] {
                 assert!(matches!(shown.find(id).unwrap().content(), Some(Content::Mod { name, .. }) if name == module));
             }

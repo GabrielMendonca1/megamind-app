@@ -1411,7 +1411,8 @@ fn megamind_desk_renders_the_shared_workspace(cx: &mut TestAppContext) {
             ("mm-desk", json!({"part":"footer"}), "desk-settings"),
             ("sheet-tabs", json!({"desk":true}), "tab-tab1"),
             ("sheet-side", json!({"desk":true,"part":"spaces"}), "sheet-new-space"),
-            ("mm-projects", json!({"desk":true}), "c-pessoal"),
+            ("mm-projects", json!({"desk":true}), "mm-catalog"),
+            ("mm-projects", json!({"directory":true,"overlay":"projects"}), "c-pessoal"),
             ("mm-space", json!({"desk":true,"panel":"panel"}), "mm-space-x"),
             ("files", json!({"bare":true,"panel":"panel"}), "hide-panel"),
             ("changes", json!({"bare":true,"panel":"panel"}), "hide-panel"),
@@ -1429,8 +1430,11 @@ fn megamind_desk_renders_the_shared_workspace(cx: &mut TestAppContext) {
                 for id in ["panel-files", "panel-changes", "panel-space-side"] { assert!(tree.contains(id), "{tree}"); }
             }
             assert!(!tree.contains("sheet-search") && !tree.contains("foot-left.svg"), "{tree}");
-            if name == "mm-projects" {
-                assert!(tree.contains("agent-accounts") && tree.contains("mm-fold"));
+            if expected == "desk-brand" {
+                assert!(tree.contains("desk-projects") && tree.contains("desk-search"));
+            }
+            if expected == "c-pessoal" {
+                assert!(tree.contains("agent-accounts") && tree.contains("project-search") && !tree.contains("mm-fold"));
             }
         }
     }

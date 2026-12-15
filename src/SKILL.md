@@ -203,6 +203,8 @@ those files or the generated guide. The app rewrites them on start.
   own folds.
 - New profiles open on `megamind`. Use `herdr-app do layout.switch '{"name":"megamind"}'`
   to try it or choose `main` for Herdr. Both use the same Projects and chat.
+  Open the project directory with `herdr-app do mod.open '{"name":"mm-projects"}'`
+  or the folder beside search. Filter by name or path within a company or Personal.
   Files, Changes and Megamind share the right panel on `megamind`. Select
   `files`, `changes` or `space-side` in `panel-body`, then show `panel`.
   In Settings > Look, Background paints only the gaps between tiles; Custom

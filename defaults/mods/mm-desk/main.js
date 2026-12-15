@@ -11,12 +11,13 @@ export default class Desk extends View {
     const t = theme(), w = window();
     const root = layout();
     const row = h_flex().size_full().items_center().overflow_hidden().text_size(12).text_color(t.muted);
-    const button = (id, path, label, click) =>
+    const button = (id, path, label, click, caption = "") =>
       h_flex().id(`desk-${id}`).role("button").accessibility_label(label).tooltip(label)
-        .flex_none().h_full().w(30).items_center().justify_center().cursor_pointer()
+        .flex_none().h_full().when(!caption, el => el.w(30)).items_center().justify_center().cursor_pointer()
         .hover(s => s.bg(id === "close" ? t.blocked : t.hover).text_color(id === "close" ? t.background : t.foreground))
         .on_mouse_down("left", stop).on_mouse_down("right", stop).on_click(click)
-        .child(svg(path).size(14).when(id === "brand", el => el.text_color(t.megamind ?? t.foreground)));
+        .child(svg(path).size(14).when(id === "brand", el => el.text_color(t.megamind ?? t.foreground)))
+        .when(Boolean(caption), el => el.px(7).gap(5).text_size(11).child(caption));
     if (props()?.part === "actions") {
       // macOS supplies its own controls on the left. Give their unused slot back to usage.
       const slot = root?.children?.find(n => n.id === "topbar")?.children?.find(n => n.id === "desk-actions");
@@ -50,6 +51,8 @@ export default class Desk extends View {
       .child(button("brand", "mods/sheet-side/megamind.svg", "Search or run", () => run("app.palette")))
       .child(button("sidebar", icon("sidebar"), sidebar ? "Hide sidebar" : "Show sidebar", () => run("layout.toggle", { id: "sidebar" })))
       .child(button("search", icon("search"), "Find a space, tab or agent", () => run("mod.open", { name: "picker" })))
+      .child(button("projects", icon("folder"), "Browse projects", () => run("mod.open", { name: "mm-projects" }),
+        globalThis.window.viewport_size().width < 840 ? "" : "Projects"))
       .child(div().h(15).w(1).mx(9).flex_none().bg(t.border))
       .child(div().min_w(0).truncate().font_semibold().text_color(t.foreground).child(space?.name || "Megamind"))
       .when(Boolean(space?.branch), el => el.child(div().ml(8).min_w(0).truncate().child(space.branch)))

@@ -96,7 +96,13 @@
           "type": "block",
           "content": {"mod": "mm-desk"},
           "window_drag": true,
-          "min": 188
+          "min": 218
+        },
+        {
+          "id": "megamind",
+          "type": "block",
+          "size": {"px": 0},
+          "content": {"mod": "mm-projects", "props": {"desk": true}}
         },
         {"id": "usage", "type": "block", "content": {"mod": "mm-usage"}, "window_drag": true},
         {
@@ -135,15 +141,6 @@
                   "background": "chrome",
                   "border": {"width": 2, "color": "border"},
                   "min": 74
-                },
-                {
-                  "type": "block",
-                  "id": "megamind",
-                  "min": 38,
-                  "size": {"weight": 1.2},
-                  "content": {"mod": "mm-projects", "props": {"desk": true}},
-                  "background": "chrome",
-                  "border": {"width": 2, "color": "border"}
                 },
                 {
                   "type": "block",

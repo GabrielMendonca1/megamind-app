@@ -18,7 +18,7 @@ mod. Nothing in the default interface is special: the spaces sidebar, the
 agents list, the tab bar, menus, dialogs and notifications are built
 from the same parts you have.
 
-## Megamind sidebar
+## Megamind projects and sidebar
 
 - Open `mm-onboard` to check installation, sign-in and team registration. On
   older sites accept the invitation from your email, then **Check again**.
@@ -32,7 +32,7 @@ from the same parts you have.
   linked accounts on this computer, grouped by provider. **Profile default**
   is not a per-session override. Refresh after changes in Agent (`/accounts`).
   The view is read-only and requires `agent_providers_v1` in the local `mm`.
-- The Claude icon beside **Projects** opens Agent accounts even before the first
+- The Claude icon in **Projects** opens Agent accounts even before the first
   login. Name an existing unnamed login first. **Add Claude account** opens
   `mm usage login anthropic NAME` in a local terminal; finish in the browser,
   reopen the list, then select the account for Agent's next request. The
@@ -225,8 +225,13 @@ Megamind (chat) share one right panel; click the active button again or
 use the panel's own hide button to close it. The desk remembers this per
 space, separately from `main`. To open chat, run `layout.select` with
 `{"stack":"panel-body","child":"space-side"}` then `layout.show` with
-`{"id":"panel"}`. The left stack keeps Spaces, Projects (`mm-projects`, block
-`megamind`) and Agents. Project linking, personal folders, New space, guest
+`{"id":"panel"}`. The left stack keeps Spaces and Agents. The folder button beside
+search opens **Projects** (`mod.open {"name":"mm-projects"}`). Select a company
+or Personal, filter the current location by name or path, then click a linked
+project or use ↑/↓ and Enter for New space. Esc closes the directory. Its
+zero-width `megamind` block in the title bar keeps the catalog and rosters
+live even while the directory is closed. Herdr (`main`) keeps the foldable
+Projects list in its sidebar. Project linking, personal folders, New space, guest
 links and chat use the same mods and accounts as `main`, not a separate catalog.
 
 Settings > Look > Megamind options changes the background behind tiles
