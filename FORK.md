@@ -40,7 +40,7 @@ dessa instância e não tenta localizá-la ou encerrá-la na inicialização.
 | `Cargo.toml`, `Cargo.lock`, `justfile`, `scripts/release-tag`, `scripts/test_distribution.py`, `README.md`, `CHANGELOG.md` | versão e tags próprias do Desktop, instruções de instalação e histórico do fork |
 | `FORK.md`, `PRODUCT.md`, `.github/workflows/upstream-sync.yml` | este fork (`PRODUCT.md`: o que é o Megamind, para quem; lido pelo skill de design impeccable) |
 | `defaults/themes/mm-*.json`, `defaults/themes/megamind-*.json`, `src/settings.rs`, `src/settings/shipped/mm-dune-0.2.1.json` | oito temas MM; Dune recebe a revisão somente sobre o arquivo original, sem substituir edições pessoais |
-| `defaults/frame/settings/pages/look.js`, `theme-import.js`, `scripts/settings.test.ts`, `scripts/theme-import.test.ts`, `defaults/AGENTS.md` | importação de temas JSON no seletor existente |
+| `defaults/frame/settings/pages/look.js`, `theme-import.js`, `scripts/settings.test.ts`, `scripts/theme-import.test.ts`, `defaults/AGENTS.md` | seleção compacta de temas MM, biblioteca expansível e importação de temas JSON |
 | `src/update.rs` | marca: o pacote macOS se chama `Megamind.app` (`PACKED`, `exe_in` → `Contents/MacOS/Megamind`, teste de assinatura e comentários) ; feed padrão `https://megamind.ogtecnologia.com.br/app-releases` |
 | `src/main.rs`, `src/update.rs`, `src/update/macos.rs`, `distribution/install.sh`, `scripts/install-macos`, `scripts/test_distribution.py`, `src/SKILL.md`, `defaults/AGENTS.md` | substituição no Mac só após a saída do desktop nativo; veja o limite acima |
 | `src/core_bin/cli_link.rs` | marca: o link `~/.local/bin/herdr-app` reconhece `Megamind.app/Contents/MacOS/Megamind` (código e testes) |
@@ -52,7 +52,7 @@ dessa instância e não tenta localizá-la ou encerrá-la na inicialização.
 | `distribution/install.ps1`, `distribution/uninstall.ps1`, `scripts/install-windows.ps1` | marca: atalho `Megamind.lnk`, `DisplayName` `Megamind` em Aplicativos instalados e mensagens. O binário continua `herdr-app.exe`; a chave do registro (`Uninstall\Herdr`) e o `Publisher` não mudaram |
 | `scripts/test_distribution.py`, `scripts/test-uninstall-windows.ps1`, `scripts/fixtures/codesign/*` | testes e fixtures acompanham os nomes acima |
 | `README.md` | caminho do app no macOS |
-| `defaults/frame/settings/pages/providers.js`, `mm-api.js`, `providers.svg` | Providers lista contas do Agent pelo `mm` local (`agent_providers_v1`); sem credenciais, alterações ou consulta a provedores. |
+| `defaults/frame/settings/pages/providers.js`, `account-form.js`, `main.js`, `mm-api.js`, `providers.svg` | Providers acompanha o perfil do Agent pelo `mm` local (`agent_providers_v1`). Com `usage_v1`, mostra uso, adição e troca de contas Claude e Codex. Sem ler credenciais. Projects e a barra de uso mostram uma mensagem temporária com atalho para Providers. |
 | `defaults/frame/settings/main.js`, `pages/updates.js`, `component-updates.js`, `scripts/settings.test.ts`, `src/mods/render_tests.rs` | Updates reúne Desktop, mm e Agent. O Desktop usa o updater nativo nas releases. mm usa o instalador oficial com SHA-256 fixado (revisar o script antes de trocar o hash); Agent usa o wrapper oficial e a tag de `active.json` |
 | `defaults/frame/welcome/main.js` | título "Bem-vindo ao Megamind" (o login virou o mod `mm-onboard`) |
 | `defaults/frame/welcome/herdr.png` | Fila compacta nas boas-vindas, nos ajustes e nas novidades; mesma imagem de `megamind/mods/mm-projects/megamind.png` (nome mantido: outros mods o referenciam) |
