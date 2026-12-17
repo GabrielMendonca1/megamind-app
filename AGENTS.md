@@ -1,144 +1,127 @@
 # Megamind Desktop
 
-Este é o repositório `GabrielMendonca1/megamind-app` (`origin`), um fork do
-[Herdr](https://github.com/herdrdev/herdr-app) (`upstream`). O Desktop é um
-cliente GPUI nativo do [herdr-core](https://github.com/herdrdev/herdr-core).
-O pacote Rust ainda se chama `herdr-app`. Preserve os nomes internos, caminhos
-instalados e dados existentes ao mudar a marca ou a interface.
+A thin Herdr fork. Keep upstream merges nearly maintenance-free: prefer mods
+and layouts, and minimize upstream edits. See [FORK.md](FORK.md).
+Gabriel (`GabrielMendonca1`) maintains and releases Megamind. References to
+Can below apply to upstream Herdr.
 
-Leia `FORK.md` antes de editar e `AGENTS.local.md` se existir. Este arquivo
-orienta quem desenvolve o Desktop. `defaults/AGENTS.md` é o guia distribuído
-aos usuários, não a política de contribuição deste repositório.
+# Herdr app
 
-## Quem decide e onde trabalhar
+The Herdr 2 desktop app (`herdr-app`): a native GPUI client of
+[herdr-core](https://github.com/herdrdev/herdr-core). Can (`ogulcancelik`)
+maintains it.
 
-- **Megamind Desktop:** Gabriel (`GabrielMendonca1`) é o responsável pelo fork.
-  A aprovação de PRs, mudanças incompatíveis e publicações do Megamind cabe a
-  Gabriel. Aprovar uma mudança de código não significa autorizar uma publicação.
-- **Herdr:** Can (`ogulcancelik`) mantém o projeto original. Para contribuições
-  ao Herdr ou mudanças solicitadas ao `herdr-core`, siga as regras do upstream
-  e discuta a proposta com Can antes de implementar.
-- Trabalhe em uma branch. Abra o PR para `master` **no fork**. Confira o destino
-  com `git remote -v` e use `gh ... --repo GabrielMendonca1/megamind-app`:
-  a CLI pode escolher o upstream por padrão. Aguarde CI verde e aprovação.
-  Merge por squash. Commits convencionais, em minúsculas, uma linha, sem
-  coautoria de IA.
-- Para sincronizar o Herdr, use `git fetch --no-tags upstream master`. Não
-  misture tags dos dois produtos. O workflow `upstream-sync` propõe o merge
-  semanal. Ao resolver conflitos, preserve as diferenças registradas em `FORK.md`.
+If AGENTS.local.md exists, read it too: the maintainer's local rules.
 
-## Onde implementar
+## Compatibility
 
-1. **Mods e layouts primeiro.** Edite os mods em `megamind/mods/`. Rode
-   `scripts/megamind-sync` e versione também as cópias em `defaults/mods/`.
-   Não edite as cópias `mm-*` diretamente. Confira com `scripts/megamind-sync --check`.
-2. **Interface embutida em segundo lugar.** Use `defaults/frame/` para telas
-   que um mod não alcança, como Settings, Welcome e a paleta. Os layouts
-   distribuídos ficam em `defaults/layouts/`.
-3. **Rust por último.** Mantenha `src/`, `crates/` e `vendor/` próximos do
-   upstream. Discuta novas exceções com o responsável pelo fork e registre
-   arquivo e motivo em `FORK.md`.
+Preserve compatibility with released versions and installed user data.
+Discuss breaking changes and removal of compatibility code with the maintainer
+before changing documented behavior.
 
-Antes de ampliar o núcleo (modelo, documentos de layout por máquina, comandos
-ou APIs compartilhadas), responda:
+The mod API (`gpui-kit.d.ts` and `defaults/herdr.d.ts`) is locked in `api/` and
+`api/released/`. After adding to it, run `just api-update` so the new
+declarations show up in the PR diff; a breaking change fails the TypeScript
+compatibility check and needs Can's OK (`just api-bless`) before landing. Before
+tagging a release, run `just api-bless` so shipped additions advance the
+`api/released/` compatibility floor (`just pre-release` fails if `api/released/`
+is behind `api/`).
 
-- O próprio app age com base nisso, além de mudar a aparência?
-- Só o app consegue observar o evento, por exemplo quando nenhum mod está ativo?
-- É impossível implementar corretamente em mods, mesmo com cuidado?
+## Before you grow the app's core: ask Can
 
-Se todas as respostas forem não, use mods e o armazenamento deles, mesmo que
-isso exija alguma repetição. Caso contrário, apresente as respostas e aguarde
-aprovação antes de ampliar o núcleo.
+The app's core (the model, machine layout documents, commands, and shared mod APIs)
+stays small; everything else is mods. Before adding anything to it, answer
+these three, then discuss with Can and wait for his go:
 
-## Compatibilidade e documentação
+1. Does the app itself act on it (it changes what the app does, not only
+   how something looks)?
+2. Can only the app see it (e.g. a change that happens while no mod is
+   watching)?
+3. Can mods not do it correctly, even with care?
 
-- Preserve versões já lançadas e dados instalados. Discuta alterações de
-  comportamento documentado e remoção de código de compatibilidade antes de agir.
-- A API de mods (`gpui-kit.d.ts` e `defaults/herdr.d.ts`) é controlada por
-  `api/` e `api/released/`. Após adições, rode `just api-update` e inclua as
-  declarações no PR. Uma quebra no teste de compatibilidade TypeScript exige
-  aprovação explícita antes de `just api-bless`. Não use esse comando para
-  simplesmente eliminar uma falha de CI.
-- `herdr-app --skill` imprime `src/SKILL.md`. Atualize-o ao mudar o comportamento
-  visível aos agentes. Mudanças de comandos, configurações, layouts, mods ou
-  arquivos acessíveis ao usuário atualizam `defaults/AGENTS.md` no mesmo commit.
-  Esse guia é gravado em `~/.config/herdr-app` a cada início. Mantenha regras e
-  exemplos curtos; a API completa fica nos `.d.ts` gerados. `cargo test` verifica
-  se todos os comandos e chaves de `settings.json` são mencionados.
-- `defaults/` é embutido no app. Ao iniciar, os mods e layouts distribuídos são
-  repostos e as edições pessoais são movidas para cópias. Escolhas feitas por
-  cliques são guardadas separadamente. O app instala `keys.json` quando falta,
-  usando `keys.macos.json` no Mac. Só atualiza originais idênticos byte a byte,
-  nunca arquivos editados. Guarde os originais em `src/keys/shipped/` ao mudar
-  os atalhos padrão.
+If all three are no, it belongs in mods (their shared storage, their own
+code), even at the price of some repetition. Same for herdr-core: what the
+app asks of it goes through Can too.
 
-## Build e testes
+`herdr-app --skill` prints the window manual in `src/SKILL.md`.
+Keep it current when changing agent-facing behavior.
 
-Use `just build`, `just test` ou `just check`. Para mudanças nos mods Megamind,
-rode também as verificações de `FORK.md` com Node 22.15+ e dados de teste:
+## The guide users' agents read
 
-```sh
-scripts/megamind-sync --check
-node --import ./megamind/mods/mm-space/dev/shims.mjs scripts/megamind-regression.mjs
-node --test megamind/mods/mm-projects/dev/recovery.test.mjs
-node --import ./megamind/mods/mm-onboard/dev/shims.mjs --test megamind/mods/mm-projects/dev/team-spaces.test.mjs
-```
+`defaults/AGENTS.md` is written into every user's `~/.config/herdr-app` on
+every start: it's how their agents learn what the app can do. A change to
+what users or agents can do (a command, a setting, a layout or mod
+feature, a file) updates it in the same commit. `cargo test` checks that it
+names every command and settings.json key; the rest is on you. Keep it a
+map with rules and short examples: the `.d.ts` files are generated and are
+the full API.
 
-- **Nunca pare, sinalize ou reinicie o app ou o core de outra pessoa.** Use
-  `HERDR_APP_HOME` temporário e uma sessão de core isolada. Para testes com
-  `mm`, isole também `MEGAMIND_HOME`. Não use logins reais nem leia credenciais
-  de provedores em mods. Não rode `target/*/herdr-app` sem argumentos no perfil
-  real: isso pode abrir outra janela na sessão do usuário.
-- No Linux, teste UI com `scripts/sandbox up`. Use `do <comando> [json]`,
-  `status`, `shot`, `move|click|drag`, `type`, `key <keysym> [Control_L ...]`,
-  `hc ...` e `restart` no sandbox. Ele usa seu próprio core, perfil e display
-  Weston + Xwayland em `/var/tmp/herdr-app-sandbox`. Nunca simule entrada no
-  display real. Termine com `scripts/sandbox down`.
-- Separe por sistema operacional só o que realmente difere. Para uma linha,
-  use `cfg!(windows)` junto ao caso especial e explique o motivo. Para mais,
-  isole a diferença em um módulo pequeno. Teste no sistema afetado e mantenha
-  os outros cobertos. Compilação cruzada não substitui testes no macOS e Windows.
-- `just install` altera a instalação local, não publica uma atualização.
-  No Mac, siga os limites de substituição em `FORK.md`. No Windows, o destino
-  é `%LOCALAPPDATA%\Programs\herdr-app` e o atalho é Megamind. Peça ao usuário
-  que saia e reabra o app. As receitas usam PowerShell por padrão; para pwsh,
-  use `just --shell pwsh --shell-arg -Command <receita>`.
+## What ships in the box
 
-## Publicação do Megamind Desktop
+`defaults/` is built into the app: mods, `layouts/*.json`, `keys.json`
+(Linux, Windows) and `keys.macos.json` (Mac). Shipped layouts and mods are
+replaced on start; edited versions are moved to personal copies. Layout
+clicks are kept separately. `keys.json` is installed when missing; files matching
+an earlier shipped original byte-for-byte are upgraded to the current defaults.
+Edited keys files are never replaced. Keep release originals in
+`src/keys/shipped/` when changing defaults.
 
-O Desktop tem versão SemVer própria, independente de Herdr, `mm` e Agent.
-Não renumere versões publicadas. Antes de publicar:
+## Platform differences
 
-1. Confirme a aprovação da versão e do commit por Gabriel. Confira o PR em
-   `master`, o CI, `Cargo.toml`, `Cargo.lock` e a primeira seção de `CHANGELOG.md`.
-2. Rode `just api-bless` antes da tag para avançar a versão publicada da API.
-   Revise e versione as mudanças. Rode `just pre-release`: `api/released/`
-   precisa estar em dia com `api/`.
-3. Confira a tag com `just release-tag` e valide a versão e o changelog com
-   `scripts/release-tag vX.Y.Z`. Esses comandos não publicam. Use o título
-   `Megamind Desktop vX.Y.Z`, sem o `v` no número do changelog e do feed.
-4. O envio de uma tag estável `vX.Y.Z` dispara `.github/workflows/release.yml`.
-   O job `publish` exige `github.triggering_actor == 'GabrielMendonca1'`.
-   Um push em `master` ou `workflow_dispatch` não publica. Não reutilize tags
-   antigas nem reexecute publicações anteriores para atualizar o feed.
-5. Confira o job `publish`, os artefatos de macOS e Windows e a versão em
-   `https://megamind.ogtecnologia.com.br/app-releases/app/latest.json` antes
-   de avisar que a atualização está disponível. CI verde não é publicação.
+Gate per OS only where the OS really behaves differently. A one-line
+`cfg!(windows)` next to the quirk is fine, with a comment saying why; anything
+bigger goes behind one small module per concern rather than `#[cfg]` spread
+through shared code. Give the quirk a test on its platform and keep the other
+platforms' behavior unchanged (and tested). Windows and macOS changes are
+checked on those systems, not only by cross-compiling.
 
-### Notas de atualização
+## Building and testing
 
-Escreva `## [x.y.z] - YYYY-MM-DD` com `### New` e/ou `### Fixed` na hora da
-release, a partir dos commits desde a última tag. Uma linha por mudança que o
-usuário percebe, com número do PR ou issue e `thanks @nome` para contribuições.
-Omita detalhes internos e correções de problemas que nunca foram publicados.
+`just build`, `just test` (what CI runs, on Linux), `just check` (the tests).
+`just install` builds and installs the desktop app using the platform installer.
+On Windows it updates `%LOCALAPPDATA%\Programs\herdr-app` and the Start menu;
+quit and reopen Herdr to use the new build. Windows recipes use PowerShell by default;
+`just --shell pwsh --shell-arg -Command <recipe>` uses pwsh.
 
-- `<!-- spotlight -->` logo abaixo do título da versão abre What's New uma vez,
-  inclusive para quem pulou versões. Restrinja com `<!-- spotlight macos -->`
-  ou `<!-- spotlight macos linux -->`. As demais plataformas continuam com o
-  aviso normal e acesso manual às notas. Sem plataformas, vale para todas.
-- `<!-- only windows -->` na linha imediatamente após um item limita o item e
-  sua mídia às plataformas indicadas. Coloque a mídia abaixo do marcador. Aceita
-  a mesma lista de `spotlight` e vale também em Settings → Updates.
-- Preserve os marcadores. A publicação envia `CHANGELOG.md` sem alterações para
-  `app/X.Y.Z/changelog.md` no feed do Megamind. `just notes-check X.Y.Z`
-  verifica a mídia sem reescrever as notas (versão sem `v`).
+Never run a bare `target/*/herdr-app` (no arguments) on a machine where you
+also use the app without `HERDR_APP_HOME` pointing at a scratch home: it
+opens a second window on your real setup. Subcommands and `--help` only
+talk.
+
+On Linux, test UI changes in the sandbox: `scripts/sandbox up`, then `do
+<command> [json]`, `status`, `shot` (screenshot), `move|click|drag`
+(pointer input, window px), `type`, `key <keysym> [Control_L ...]`, `hc
+...`, `restart`, `down`. It has its own core, home and a headless display
+(Weston + Xwayland) under `/var/tmp/herdr-app-sandbox`, so nothing pops up
+on your screen. Never fake input on a real display. Run `scripts/sandbox
+down` when done.
+
+## Contributing
+
+Work on a branch and open a pull request to `master`. CI must pass and Can
+approves; merges are squashed. Commit messages: lowercase conventional
+commits, single line, no AI co-author lines. Only Can releases (a `v*` tag, after `just api-bless` and `just pre-release`).
+
+CHANGELOG.md: every release gets a `## [x.y.z] - YYYY-MM-DD` section
+(`### New` / `### Fixed`), written at release time from the commits since the
+last tag; Herdr shows it as the update notes. One line per change, in user
+words (what a person notices, not code), with the issue or PR number and
+`thanks @name` for contributors. Leave out internal changes and fixes for bugs
+that never shipped.
+
+Add `<!-- spotlight -->` below a version heading to open What's New once
+when users update to it (including skipped versions). Use `<!-- spotlight macos -->`
+or a space-separated list such as `<!-- spotlight macos linux -->` to open it
+only on those platforms: `macos`, `linux`, `windows`. Other platforms keep the
+normal corner update note and can still read the full notes manually. Without
+platforms, a spotlight applies everywhere. Keep the marker in CHANGELOG.md:
+the release uploads the file unchanged to `releases.herdr.dev/app/<v>/changelog.md`,
+and `scripts/notes-media.ts check <v>` checks images without rewriting notes.
+
+Put `<!-- only windows -->` on the line immediately after an item to show
+that item and its media only on Windows. Put media below the marker. The
+marker accepts the same platform list as `spotlight`. This applies both to
+What’s New and to the notes under Settings → Updates.
+
+Never stop, signal, or restart someone else's app or core. Use an isolated
+app home and core session for testing.
