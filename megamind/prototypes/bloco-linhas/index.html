@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Megamind · Bloco / Linhas</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#fff;--bg:#050505;--line:#303030;--text:#aaa;--lite:#191919;color-scheme:dark}
+:root.light{--ink:#070707;--bg:#fff;--line:#d1d1d1;--text:#666;--lite:#eee;color-scheme:light}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:1560px;width:94%;margin:auto}
+h1,h2,p{margin:0}h1{font-size:18px;letter-spacing:-.045em}h1 span{color:var(--text);margin-left:14px;font-weight:400;letter-spacing:0;font-size:14px}
+header,nav,footer,.label,.sizes,.actions{display:flex;align-items:center;gap:12px}
+header{height:80px;justify-content:space-between}
+button,a{font:inherit;background:none;color:inherit;cursor:pointer;border:0;padding:0;text-decoration:none;display:inline-flex;gap:8px;align-items:center;justify-content:center}
+:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.pill{padding:9px 14px;border-radius:5px;border:1px solid var(--line);font-size:13px;font-weight:500}
+.pill:hover{background:var(--lite)}#flip:before{content:'';border:1px solid currentColor;border-radius:50%;width:13px;height:13px;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+#all{background:var(--ink);color:var(--bg)}
+#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+article{background:var(--bg)}
+.label{padding:20px 6% 0;justify-content:space-between}h2{font-size:19px;font-weight:500;letter-spacing:-.03em}
+small{font:12px/1.4 ui-monospace,monospace;letter-spacing:.02em;color:var(--text)}
+.frame{display:grid;place-items:center;aspect-ratio:1.22/1}.frame img{width:76%}
+.sizes{margin:0 6%;padding:12px 0;justify-content:space-around;border-block:1px solid var(--line);height:108px}
+.sample{display:grid;justify-items:center;align-items:center;gap:3px;grid-template-rows:64px 16px}.sample small{font-size:11px}
+.sig{display:grid;place-items:center;aspect-ratio:2.3;background:var(--ink)}.sig img{width:62%}
+.actions{padding:16px 6%;justify-content:space-between;font-size:13px}
+.actions a{border-bottom:1px solid transparent}.actions a:hover{border-color:currentColor}
+footer{color:var(--text);font-size:13px;padding:18px 0 32px;justify-content:space-between}
+#hold{touch-action:none;user-select:none;-webkit-user-select:none;color:var(--ink)}#hold:disabled{opacity:.4;cursor:default}#hold[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#pick{display:none}
+@media(max-width:1000px){h2{font-size:16px}.label small,.actions{font-size:11px}.actions{gap:4px}.sizes{gap:4px}.sig img{width:72%}}
+@media(max-width:780px){header{height:68px}h1 span{display:block;font-size:12px;margin:0}.pill{font-size:12px;padding:9px 11px}nav{gap:6px}#pick{display:flex;gap:2px;background:var(--lite);padding:3px;border-radius:6px;margin:0 0 12px}#pick button{flex:1;border-radius:4px;padding:7px;font-size:13px}#pick [aria-pressed=true]{background:var(--ink);color:var(--bg)}#grid{display:block}article:not(.selected){display:none}.frame{height:min(36vh,76vw);aspect-ratio:auto}.frame img{height:min(34vh,73vw);width:auto}.label{padding-top:14px}.actions{font-size:13px}.sizes{height:98px}.sig{aspect-ratio:2.6}.sig img{width:auto;height:34vw;max-height:220px}footer{flex-wrap:wrap;padding-top:12px}footer p{order:1}#hold{width:100%;padding:11px}}
+</style>
+<main>
+<header><h1>Megamind <span>Bloco / Linhas</span></h1><nav><button id="flip" class="pill">Inverter</button><a href="../bloco-linhas.zip" download class="pill" id="all">Baixar tudo ↓</a></nav></header>
+<div id="pick" role="group" aria-label="Versão"></div>
+<section id="grid"></section>
+<footer><p>Mesmo desenho e assinatura. Os arquivos SVG têm fundo transparente.</p><button class="pill" id="hold" aria-pressed="false">Segure para ver a original</button></footer>
+</main>
+<script>
+const versions = [['original','Original',33],['a-sutil','A · Sutil',33],['b-seda','B · Seda',41]];
+const $ = s => document.querySelector(s);
+let inverted = false, active = 2;
+const tiles = versions.map(([id,title,lines],i)=>{
+  const card = document.createElement('article');
+  const samples = [64,48,32].map(w=>`<div class="sample"><img width="${w}" height="${w}" alt=""><small>${w} px</small></div>`).join('');
+  card.innerHTML=`<div class="label"><h2>${title}</h2><small>${lines} linhas</small></div>
+  <div class="frame"><img alt="Símbolo ${title}"></div>
+  <div class="sizes">${samples}</div>
+  <div class="sig"><img alt="Assinatura Megamind"></div>
+  <div class="actions"><a target="_blank" download>Símbolo SVG ↓</a><a target="_blank" download>Assinatura SVG ↓</a></div>`;
+  $('#grid').append(card);
+  const btn=document.createElement('button');
+  btn.textContent=title;
+  btn.onclick=()=>{active=i;render()};
+  $('#pick').append(btn);
+  return {card,btn,id};
+});
+function render(holding=false){
+  document.documentElement.classList.toggle('light',inverted);
+  $('#hold').setAttribute('aria-pressed',holding);
+  $('#hold').disabled=active===0 && matchMedia('(max-width:780px)').matches;
+  tiles.forEach(({card,btn,id},i)=>{
+    card.classList.toggle('selected',i===active);
+    btn.setAttribute('aria-pressed',i===active);
+    const src=holding?'original':id;
+    const symbol=`${src}-simbolo-${inverted?'preto':'branco'}.svg`;
+    const signature=`${src}-assinatura-${inverted?'branco':'preto'}.svg`;
+    card.querySelectorAll('.frame img,.sample img').forEach(img=>{img.src=symbol});
+    card.querySelector('.sig img').src=signature;
+    const [mark,lockup]=card.querySelectorAll('a');
+    mark.href=symbol;lockup.href=signature;
+  });
+}
+$('#flip').onclick=()=>{inverted=!inverted;render()};
+const hold=$('#hold');
+hold.onpointerdown=e=>{hold.setPointerCapture(e.pointerId);render(true)};
+hold.onlostpointercapture=()=>render();
+hold.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat)render(true)}};
+hold.onblur=hold.onkeyup=()=>render();
+matchMedia('(max-width:780px)').addEventListener('change',()=>render());
+render();
+</script>
+</html>

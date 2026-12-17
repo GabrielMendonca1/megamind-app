@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="preto/00-compacto.svg">
+<title>Megamind — Preto e branco</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--paper:#080808;--ink:#fff;--muted:#aaa;--line:#303030;--tint:#1c1c1c}
+:root.claro{color-scheme:light;--paper:#fafafa;--ink:#000;--muted:#626262;--line:#ccc;--tint:#e7e7e7}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.35 'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased}
+main,header{width:min(92%,1460px);margin:auto}
+button,a{background:none;text-decoration:none;color:inherit;border:none;cursor:pointer;padding:0;font:inherit;display:inline-flex;justify-content:center;align-items:center;gap:8px}
+button:hover,a:hover{color:var(--ink)}
+button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+h1,h2,p{margin:0}
+header,.bar,.controls,footer{display:flex;align-items:center;gap:14px}
+header{height:96px}
+h1{margin-right:auto;line-height:0}
+h1 svg{width:220px}
+small,.idx,.tag{font:500 12px/1.4 'SFMono-Regular',Consolas,monospace;letter-spacing:.045em;color:var(--muted)}
+.tag{text-transform:uppercase;margin-right:auto}
+.switch{background:var(--tint);border-radius:6px;padding:3px;display:flex;gap:3px}
+.switch button,.save{font-size:13px;min-height:31px;color:var(--muted);border-radius:4px;padding:0 13px;font-weight:500}
+.switch button[aria-pressed=true]{background:var(--paper);color:var(--ink);box-shadow:0 1px 3px #0002}
+.switch button:not(:disabled):hover{color:var(--ink)}
+.switch button:disabled{opacity:.42;cursor:default}
+.save,.save:hover{min-height:37px;color:var(--paper);background:var(--ink);border-radius:6px}
+.save svg,.download svg{width:17px;height:17px}
+h2{font-size:23px;font-weight:500;letter-spacing:-.035em;display:flex;gap:16px;align-items:baseline;margin:46px 0 16px}
+.grid{display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+#principal{grid-template-columns:2fr 3fr}
+#spectrum{--cols:5}
+article{background:var(--paper);position:relative;min-width:0}
+.look{width:100%;display:flex;flex-direction:column;align-items:stretch;gap:0}
+.look:hover{background:color-mix(in srgb,var(--paper) 96%,var(--ink))}
+.art{display:grid;place-items:center;aspect-ratio:1/.83}
+.art img{width:63%;transition:transform .18s ease}
+.look:hover img{transform:scale(1.035)}
+#principal .art{height:min(32vw,495px);aspect-ratio:auto}
+#principal img{width:auto;height:min(27vw,420px)}
+.caption{display:flex;gap:13px;padding:0 0 16px 18px;font-weight:500;align-items:center}
+.download{position:absolute;right:0;bottom:0;width:50px;height:51px;color:var(--muted)}
+#extras{--cols:3}
+#extras img{width:52%}
+#extras .art{aspect-ratio:1/.68}
+footer{justify-content:space-between;color:var(--muted);padding:28px 0 40px;font-size:13px}
+dialog{padding:0;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:9px;width:min(96vw,960px);max-height:96dvh}
+dialog::backdrop{background:#111b;backdrop-filter:blur(10px)}
+body:has(dialog[open]){overflow:hidden}
+.bar{padding:12px 20px;border-bottom:1px solid var(--line)}
+.bar:last-of-type{border-top:1px solid var(--line);border-bottom:none}
+.bar b{font-size:17px;font-weight:500;margin-right:auto}
+.bar>button,.nav{height:38px;width:38px;font-size:24px;color:var(--muted)}
+.stage{height:min(70dvh,640px);display:flex;justify-content:space-between;align-items:center;padding:14px;gap:8px}
+.stage img{width:calc(100% - 92px);height:100%;object-fit:contain}
+.stage img.mini{height:32px}
+.bar .save{margin-left:auto}
+#size{font-size:13px;width:auto;border:1px solid var(--line);padding:0 12px;border-radius:6px}
+@media(max-width:1000px){.tag{display:none}.grid{--cols:3}#spectrum{--cols:2}.caption{font-size:13px;gap:8px;padding-left:12px}.download{width:36px}.idx{font-size:11px}}
+@media(max-width:760px){header{height:auto;flex-wrap:wrap;gap:10px;padding:22px 0 18px}h1{flex-basis:100%;margin-bottom:10px}h1 svg{width:185px}.save{margin-left:auto}.grid{--cols:2}#principal{grid-template-columns:1fr}#principal .art{height:64vw}#principal img{height:51vw}#extras{--cols:2}#extras img{width:63%}#extras .art{aspect-ratio:1/.83}h2{margin:30px 0 14px;font-size:21px}.bar{padding:10px;gap:8px;flex-wrap:wrap}.stage{padding:2px;height:52dvh}.bar .save{margin-left:auto}.switch button,.save{font-size:12px;padding:0 10px}.caption{padding:0 0 12px 10px;font-size:12px;gap:7px}.download{width:30px;height:40px}.download svg{width:14px}.idx{font-size:10px}footer{font-size:12px}#size{margin-left:auto}}
+@media(max-width:460px){.download{display:none}.bar .save{width:100%}}
+</style>
+<header>
+  <h1><svg viewBox="0 0 377 39" role="img" aria-label="Megamind"><path fill="currentColor" d="M328 1H352Q377 1 377 19.5Q377 38 352 38H328ZM0 1H17L27 18L37 1H54V38H41V18L29 37H25L13 18V38H0ZM203 1H220L230 18L240 1H257V38H244V18L232 37H228L216 18V38H203ZM278 1H292L311 20V1H324V38H311L291 19V38H278ZM147 15H134Q133 10 124 10Q113 10 113 19Q113 29 124 29Q132 29 134 25H123V18H147V38H138L137 34Q132 39 121 39Q99 39 99 19Q99 0 124 0Q145 0 147 15ZM149 38 165 1H184L201 38H187L184 32H165L163 38ZM58 1H97V10H71V15H96V24H71V29H98V38H58ZM261 1H274V38H261ZM341 11V28H352Q363 28 363 19.5Q363 11 352 11ZM168 24H181L175 11Z"/></svg></h1>
+  <span class="tag">Identidade &nbsp; / &nbsp; Preto e branco</span>
+  <div class="switch" role="group" aria-label="Versão"><button data-mode="branco">Branco</button><button data-mode="preto">Preto</button><button data-mode="crt">CRT</button></div>
+  <a class="save" href="../megamind-pb.zip" download>Baixar tudo</a>
+</header>
+<main>
+  <div id="principal" class="grid" aria-label="Marca principal"></div>
+  <h2>Spectrum <small>13 — 22</small></h2>
+  <div id="spectrum" class="grid"></div>
+  <h2>Signal <small>01 — 12</small></h2>
+  <div id="signal" class="grid"></div>
+  <h2>Variações da marca</h2>
+  <div id="extras" class="grid"></div>
+  <footer><span>SVG · Fundo transparente</span><a href="#top">Voltar ao topo ↑</a></footer>
+</main>
+<dialog aria-labelledby="name">
+  <div class="bar"><span class="idx"></span><b id="name"></b><button id="close" aria-label="Fechar">×</button></div>
+  <div class="stage"><button class="nav" aria-label="Anterior">←</button><img alt=""><button class="nav" aria-label="Próxima">→</button></div>
+  <div class="bar">
+    <div class="switch" role="group" aria-label="Versão"><button data-mode="branco">Branco</button><button data-mode="preto">Preto</button><button data-mode="crt">CRT</button></div>
+    <button id="size">32 px</button>
+    <a class="save" download>Baixar SVG</a>
+  </div>
+</dialog>
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const dialog = $('dialog'), large = $('.stage img');
+const arrow = '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>';
+const cards = [];
+let mode = 'branco', active = 0;
+function card(grid,code,name,slug) {
+  const el = document.createElement('article');
+  const i = cards.length;
+  el.innerHTML = `<button class="look"><span class="art"><img alt=""></span><span class="caption"><span class="idx">${code}</span>${name}</span></button>
+    <a class="download" aria-label="Baixar ${name} em SVG" title="Baixar SVG">${arrow}</a>`;
+  el.querySelector('button').onclick = () => {
+    active = i;
+    large.classList.remove('mini');
+    $('#size').textContent = '32 px';
+    show(); dialog.showModal();
+  };
+  cards.push({code,name,slug,el});
+  $(grid).append(el);
+}
+function series(grid, start, titles) {
+  titles.forEach((name,i) => {
+    const code = String(i+start).padStart(2,'0');
+    card(grid,code,name,`${code}-${name.toLowerCase()}`);
+  });
+}
+card('#principal','00','Marca principal','00-perfil');
+card('#principal','00','Assinatura','00-assinatura');
+series('#spectrum',13,['Persistence','Morph','Between','Sundial','Optic','Procession','Choir','Equinox','Ascent','Solstice']);
+series('#signal',1,['Afterimage','Visor','Velocity','Parallax','Bitplane','Synapse','Counterform','Frequency','Janus','Imprint','Interlace','Daystar']);
+card('#extras','A','Bloco','00-bloco');
+card('#extras','B','Vinco','00-vinco');
+card('#extras','C','Compacto · 32 px','00-compacto');
+function render(card, img, a) {
+  const finish = mode==='crt' && card.slug==='00-compacto' ? 'branco' : mode;
+  a.href = img.src = `${finish}/${card.slug}.svg`;
+  a.target = "_blank";
+  a.download = `megamind-${card.slug}-${finish}.svg`;
+  return finish;
+}
+function show() {
+  const card = cards[active];
+  $('dialog .idx').textContent = card.code;
+  $('#name').textContent = card.name;
+  const finish = render(card,large,$('dialog a'));
+  $$('dialog [data-mode]').forEach(b => {
+    b.disabled = b.dataset.mode==='crt' && card.slug==='00-compacto';
+    b.setAttribute('aria-pressed',b.dataset.mode===finish);
+  });
+}
+function update() {
+  document.documentElement.classList.toggle('claro',mode==='preto');
+  $$('header [data-mode]').forEach(b => b.setAttribute('aria-pressed',b.dataset.mode===mode));
+  cards.forEach(c => render(c,c.el.querySelector('img'),c.el.querySelector('a')));
+  if(dialog.open) show();
+}
+function step(delta) {active = (active+delta+cards.length)%cards.length; show()}
+$$('.save').forEach(a=>a.insertAdjacentHTML('afterbegin',arrow));
+$$('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;update()});
+$$('.nav').forEach((b,i)=>b.onclick=()=>step(i?1:-1));
+$('#close').onclick = () => dialog.close();
+$('#size').onclick = e => e.target.textContent = large.classList.toggle('mini') ? 'Ampliar' : '32 px';
+dialog.onkeydown = e => {
+  if(e.key==='ArrowLeft') step(-1);
+  if(e.key==='ArrowRight') step(1);
+};
+dialog.onclick = e => {if(e.target===dialog)dialog.close()};
+update();
+</script>
+</html>

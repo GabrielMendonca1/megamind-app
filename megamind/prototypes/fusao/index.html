@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="preto/b-fusao-compacto.svg">
+<title>Megamind · Bloco × Afterimage</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--paper:#070707;--ink:white;--muted:#aaa;--line:#303030}
+:root.light{color-scheme:light;--paper:#fafafa;--ink:black;--muted:#595959;--line:#ccc}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.35 'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased}
+main{width:min(93%,1536px);margin:auto}
+header,footer,nav,.caption,aside{display:flex;align-items:center;gap:14px}
+header{height:76px;border-bottom:1px solid var(--line)}h1{margin:0;font-size:15px;letter-spacing:-.02em;font-weight:550}h1 span{color:var(--muted);font-weight:400;margin-left:14px}
+button,a{display:inline-flex;gap:9px;align-items:center;justify-content:center;background:none;border:none;font:inherit;color:inherit;cursor:pointer;text-decoration:none;padding:0}
+button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+#flip,.save{border-radius:5px;height:36px;font-size:13px;padding:0 14px;font-weight:500}#flip{margin-left:auto;border:1px solid var(--line)}#flip:before{content:'';width:13px;height:13px;border-radius:50%;background:linear-gradient(90deg,currentColor 50%,transparent 50%);border:1px solid currentColor}
+.save{color:var(--paper);background:var(--ink)}
+figure{margin:0;display:grid;place-items:center;height:clamp(320px,52vh,670px)}
+figure img{height:86%;width:94%;object-fit:contain;min-height:0;min-width:0;grid-area:1/1}figure img[data-shape=horizontal]{width:74%}
+figure img[data-shape=compacto]{width:160px;height:160px;image-rendering:pixelated}
+figcaption{grid-area:1/1;align-self:end;padding:0 0 10px;color:var(--muted);font-size:13px}
+nav{gap:22px;padding:0 0 18px}nav button{height:35px;color:var(--muted);font-size:13px}nav [aria-pressed=true]{color:var(--ink);box-shadow:inset 0 -1.5px currentColor}nav button:hover{color:var(--ink)}
+#download{margin-left:auto}section{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;border:1px solid var(--line);background:var(--line)}
+section button{display:block;position:relative;background:var(--paper);min-width:0;text-align:left;padding:0 6%}
+section button:hover{background:color-mix(in srgb,var(--ink) 5%,var(--paper))}
+section button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--ink)}
+section img{display:block;width:94%;margin:6% auto 4%}
+.caption{padding:0 0 18px;font-size:15px;font-weight:500}.caption i{font:12px ui-monospace,monospace;color:var(--muted)}
+[aria-pressed=true] .caption:after{content:'✓';margin-left:auto}
+footer{color:var(--muted);font-size:13px;padding:18px 0 26px}footer a{margin-left:auto;color:var(--ink)}
+@media(max-width:790px){header{height:68px}h1{font-size:14px}h1 span{margin:2px 0 0;display:block;font-size:12px}figure{height:65vw;min-height:230px}nav{gap:10px;flex-wrap:wrap;justify-content:space-between}nav button{font-size:12px}#download{width:100%;margin-top:4px}section button{padding:0 5%}.caption{font-size:12px;gap:6px;padding-bottom:9px}section img{width:100%;margin:12% auto}.caption i{font-size:10px}footer{font-size:12px}figure img[data-shape=horizontal]{width:96%}}
+@media(max-width:520px){.caption i{display:none}.caption{justify-content:center;font-size:12px}[aria-pressed=true] .caption:after{display:none}nav{gap:8px}nav button{font-size:11.5px}footer span{max-width:52%}figcaption{font-size:11px}section button{padding:0 2%}section img{margin:15% auto}}
+</style>
+<main>
+<header><h1>MEGAMIND <span>Bloco × Afterimage</span></h1><button id="flip">Inverter</button></header>
+<figure><img id="hero" alt=""><figcaption hidden>Ícone de 32 px ampliado 5×</figcaption></figure>
+<nav aria-label="Aplicação">
+  <button data-shape="assinatura">Assinatura</button><button data-shape="horizontal">Horizontal</button><button data-shape="vertical">Vertical</button><button data-shape="simbolo">Símbolo</button><button data-shape="compacto">32 px</button>
+  <a class="save" id="download" target="_blank" download>↓ Baixar SVG</a>
+</nav>
+<section aria-label="Variações">
+  <button data-id="a-relevo"><img alt=""><span class="caption"><i>A</i>Relevo</span></button>
+  <button data-id="b-fusao"><img alt=""><span class="caption"><i>B</i>Fusão</span></button>
+  <button data-id="c-dobra"><img alt=""><span class="caption"><i>C</i>Dobra</span></button>
+</section>
+<footer><span id="label" aria-live="polite"></span><a href="../megamind-fusao.zip" download>↓ Baixar tudo</a></footer>
+</main>
+<script>
+const $ = s => document.querySelector(s), options = [...document.querySelectorAll('section button')], types = [...document.querySelectorAll('nav button')];
+let variant = 1, mode = 'assinatura', color = 'branco';
+function render(){
+  document.documentElement.classList.toggle('light',color==='preto');
+  const current = options[variant];
+  const title = current.querySelector('.caption').innerText.replace(/\n/g,' · ');
+  const url = `${color}/${current.dataset.id}-${mode}.svg`;
+  const image = $('#hero');
+  image.src=url; image.alt=`Megamind — ${title}`; image.dataset.shape=mode;
+  $('figcaption').hidden=mode!=='compacto';
+  $('#download').href=url;
+  $('#download').download='megamind-'+current.dataset.id+'-'+mode+'-'+color+'.svg';
+  $('#label').textContent=`${['A · Relevo','B · Fusão','C · Dobra'][variant]}  /  ${color==='preto'?'Preto':'Branco'}  /  SVG`;
+  options.forEach((b,i)=>{
+    b.setAttribute('aria-pressed',variant===i);
+    b.querySelector('img').src=`${color}/${b.dataset.id}-assinatura.svg`;
+  });
+  types.forEach(b=>b.setAttribute('aria-pressed',b.dataset.shape===mode));
+}
+options.forEach((b,i)=>b.onclick=()=>{variant=i;render()});
+types.forEach(b=>b.onclick=()=>{mode=b.dataset.shape;render()});
+$('#flip').onclick=()=>{color=color==='branco'?'preto':'branco';render()};
+document.addEventListener('keydown', e=>{
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+    variant=(variant+(e.key==='ArrowRight'?1:2))%3;
+    render();
+  }
+});
+render();
+</script>
+</html>

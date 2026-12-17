@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Megamind — Signal & Spectrum</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#252527;--muted:#96969f;--ground:#050506;--blue:#51adff;--warm:#ff9b46}
+body{margin:0;background:var(--ground);color:#f5f5f4;font:14px/1.4 'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased}
+main,header{width:min(92%,1440px);margin:auto}
+button,a{background:none;text-decoration:none;color:inherit;border:0;font:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0}
+button:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+button:hover,a:hover{color:white}
+header,.row,footer{display:flex;align-items:center;gap:16px}
+header{min-height:94px;border-bottom:1px solid #373738}
+header svg{width:212px;display:block}
+h1,h2,p{margin:0}
+h1{line-height:0;margin-right:auto}
+small,.number,.index{font:500 12px/1.4 'SFMono-Regular',Consolas,monospace;font-variant-numeric:tabular-nums;letter-spacing:.04em;color:var(--muted)}
+header small{margin-right:auto;color:#b3b3bb}
+.switch{display:flex;background:#151517;padding:3px;border-radius:7px;gap:2px}
+.switch button,.save{font-size:13px;font-weight:500;min-height:31px;min-width:64px;padding:0 14px;border-radius:5px;color:#bbbcc4}
+.switch button[aria-pressed=true]{background:#37373c;color:#fff}
+.save,.save:hover{color:#090909;background:#f1f1ef;height:37px;border-radius:6px}
+.save:hover{background:white}
+.save svg,.download svg{width:17px;height:17px}
+section{--accent:var(--blue);--cols:4;scroll-margin:25px}
+section+section{--accent:var(--warm);--cols:5;margin-top:30px}
+.row{padding:32px 0 19px}
+h2{font-size:25px;letter-spacing:-.04em;font-weight:500;line-height:1.1}
+.row small{margin-right:auto;color:var(--accent)}
+.row h2:before{content:'';display:inline-block;background:var(--accent);border-radius:50%;width:12px;height:12px;margin-right:12px;vertical-align:3px}
+.ref{color:#b6b6bd;font-size:13px}
+.ref span{font-size:17px;line-height:1}
+.grid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+article{position:relative;background:var(--ground)}
+.look{width:100%;flex-direction:column;align-items:stretch;gap:0;transition:background .15s}
+.look:hover{background:#101012}
+.look img{display:block;width:63%;margin:10% auto 7%;aspect-ratio:1;transition:transform .2s}
+.look:hover img{transform:scale(1.04)}
+.caption{display:flex;align-items:center;gap:12px;padding:0 0 15px 17px;font-size:14px;font-weight:500}
+.number{color:var(--accent)}
+.download{width:46px;height:48px;position:absolute;bottom:1px;right:0;color:#84848a}
+.download:hover{color:var(--accent)}
+footer{padding:28px 0 40px;color:var(--muted);font-size:13px;justify-content:space-between}
+dialog{border:1px solid #343436;background:var(--ground);padding:0;width:min(920px,96vw);max-height:96dvh;color:inherit;border-radius:10px}
+dialog::backdrop{background:#000c;backdrop-filter:blur(9px)}
+body:has(dialog[open]){overflow:hidden}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 20px;border-bottom:1px solid var(--line)}
+.bar:last-child{border-top:1px solid var(--line);border-bottom:none}
+.bar b{font-weight:500;font-size:17px;margin-right:auto}
+.bar>button,.nav{height:36px;width:36px;color:#b6b6bd;font-size:24px}
+.stage{display:flex;align-items:center;justify-content:space-between;height:min(70dvh,660px);padding:16px;position:relative;gap:4px}
+.stage img{height:100%;max-width:calc(100% - 80px);object-fit:contain;min-width:0}
+.stage:not(.reference) img{width:min(448px,74%)}
+.stage.white{background:#f8f8f7}
+.stage.white .nav{color:#151515}
+.stage img.mini{width:48px}
+.stage.reference{background:#000}
+.bar .save{margin-left:auto}
+.bar [hidden]{display:none}
+#paper,#scale{border:1px solid #383838;border-radius:5px;font-size:13px;width:auto;padding:0 10px}
+@media(max-width:1000px){section{--cols:3}section+section{--cols:2}.caption{padding-left:12px;gap:8px}header small{display:none}}
+@media(max-width:700px){section{--cols:2}header{flex-wrap:wrap;gap:10px;padding:22px 0 16px}h1{flex-basis:100%;margin-bottom:10px}header svg{width:176px}.save{margin-left:auto}.row{gap:10px;padding:24px 0 16px}.row h2{font-size:20px}.row h2:before{width:9px;height:9px;margin-right:8px}.caption{font-size:12px;padding:0 0 12px 10px;gap:6px}.download{width:32px;height:40px}.look img{width:74%;margin:13% auto 12%}.number,small{font-size:10px}.ref{font-size:12px;gap:4px}.bar{padding:12px;gap:7px;flex-wrap:wrap}.stage{height:54dvh;padding:5px}.bar .switch{order:2}.bar .save{order:3}.bar b{font-size:15px}footer{font-size:12px}section+section{margin-top:14px}}
+@media(max-width:420px){.download{display:none}.bar .switch button{min-width:52px;padding:0 8px}.bar .save{padding:0 8px}.bar{gap:6px}.row small{display:none}.row h2{margin-right:auto}}
+</style>
+<header>
+  <h1><svg viewBox="0 0 377 39" role="img" aria-label="Megamind"><path fill="currentColor" d="M328 1H352Q377 1 377 19.5Q377 38 352 38H328ZM0 1H17L27 18L37 1H54V38H41V18L29 37H25L13 18V38H0ZM203 1H220L230 18L240 1H257V38H244V18L232 37H228L216 18V38H203ZM278 1H292L311 20V1H324V38H311L291 19V38H278ZM147 15H134Q133 10 124 10Q113 10 113 19Q113 29 124 29Q132 29 134 25H123V18H147V38H138L137 34Q132 39 121 39Q99 39 99 19Q99 0 124 0Q145 0 147 15ZM149 38 165 1H184L201 38H187L184 32H165L163 38ZM58 1H97V10H71V15H96V24H71V29H98V38H58ZM261 1H274V38H261ZM341 11V28H352Q363 28 363 19.5Q363 11 352 11ZM168 24H181L175 11Z"/></svg></h1>
+  <small>LOGO STUDIES &nbsp; / &nbsp; 22 MARKS</small>
+  <div class="switch" aria-label="Finish"><button data-view="vector">Clean</button><button data-view="phosphor">CRT</button></div>
+  <a class="save" href="../megamind-signal.zip" download>Download all</a>
+</header>
+<main>
+  <section id="signal">
+    <div class="row"><h2>Signal</h2><small>01 — 12</small><button class="ref">View reference <span>↗</span></button></div>
+    <div class="grid"></div>
+  </section>
+  <section id="spectrum">
+    <div class="row"><h2>Spectrum</h2><small>13 — 22</small><button class="ref">View reference <span>↗</span></button></div>
+    <div class="grid"></div>
+  </section>
+  <footer><span>Transparent SVGs · 448 × 448</span><a href="#top">Back to top ↑</a></footer>
+</main>
+<dialog aria-labelledby="name">
+  <div class="bar"><span class="index"></span><b id="name"></b><button id="close" aria-label="Close">×</button></div>
+  <div class="stage"><button class="nav" aria-label="Previous">←</button><img alt=""><button class="nav" aria-label="Next">→</button></div>
+  <div class="bar">
+    <div class="switch" aria-label="Finish"><button data-view="vector">Clean</button><button data-view="phosphor">CRT</button></div>
+    <button id="paper">Light background</button><button id="scale">48 px</button>
+    <a class="save" download>Save SVG</a>
+  </div>
+</dialog>
+<script>
+const names = ['Afterimage','Visor','Velocity','Parallax','Bitplane','Synapse','Counterform','Frequency','Janus','Imprint','Interlace','Daystar',
+               'Persistence','Morph','Between','Sundial','Optic','Procession','Choir','Equinox','Ascent','Solstice'];
+const references = ['01-facebook','02-loreal'];
+const symbol = '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>';
+const $ = selector => document.querySelector(selector);
+const $$ = selector => [...document.querySelectorAll(selector)];
+const dialog = $('dialog'), stage = $('.stage'), large = $('.stage img');
+const num = i => String(i+1).padStart(2,'0');
+let finish = 'vector', active = 0, reference = false;
+function file(i) { return `${finish}/${num(i)}-${names[i].toLowerCase()}.svg`; }
+function link(a,url) {
+  a.href = url;
+  a.download = 'megamind-' + url.split('/').reverse().join('-').replace('.svg','') + '.svg';
+}
+const cards = names.map((name,i) => {
+  const tile = document.createElement('article');
+  tile.innerHTML = `<button class="look"><img alt=""><span class="caption"><span class="number">${num(i)}</span>${name}</span></button>
+    <a class="download" aria-label="Download ${name} SVG" title="Download SVG">${symbol}</a>`;
+  tile.querySelector('button').onclick = () => openMark(i);
+  $$('.grid')[i<12?0:1].append(tile);
+  return tile;
+});
+function update() {
+  $$('[data-view]').forEach(btn => btn.setAttribute('aria-pressed', btn.dataset.view === finish));
+  cards.forEach((card,i) => {
+    card.querySelector('img').src = file(i);
+    link(card.querySelector('a'),file(i));
+  });
+  if (dialog.open) show();
+}
+function show() {
+  const url = reference ? `reference/${references[active]}.svg` : file(active);
+  $('.index').textContent = reference ? 'REDRAW' : `${num(active)} / 22`;
+  $('#name').textContent = reference ? ['Facebook','L’Oréal'][active] : names[active];
+  stage.classList.toggle('reference', reference);
+  $$('dialog .switch, #paper, #scale').forEach(el => el.hidden = reference);
+  large.src = url;
+  link($('dialog a'),url);
+}
+function openMark(i,ref=false) {
+  active = i; reference = ref;
+  stage.classList.remove('white'); large.classList.remove('mini');
+  $('#paper').textContent = 'Light background'; $('#scale').textContent = '48 px';
+  show(); dialog.showModal();
+}
+function step(direction) {
+  const length = reference ? references.length : names.length;
+  active = (active + length + direction) % length;
+  show();
+}
+$$('.save').forEach(a => a.insertAdjacentHTML('afterbegin',symbol));
+$$('.ref').forEach((btn,i) => btn.onclick = () => openMark(i,true));
+$$('[data-view]').forEach(btn => btn.onclick = () => {finish=btn.dataset.view;update()});
+$$('.nav').forEach((btn,i) => btn.onclick = () => step(i?1:-1));
+$('#close').onclick = () => dialog.close();
+$('#paper').onclick = e => e.target.textContent = stage.classList.toggle('white') ? 'Dark background' : 'Light background';
+$('#scale').onclick = e => e.target.textContent = large.classList.toggle('mini') ? 'Full size' : '48 px';
+dialog.onkeydown = e => {
+  if (e.key === 'ArrowRight') step(1);
+  if (e.key === 'ArrowLeft') step(-1);
+};
+dialog.onclick = e => {if (e.target === dialog) dialog.close()};
+update();
+</script>
+</html>
