@@ -144,9 +144,10 @@ export default class SheetSide extends View {
     const showingTeam = !!team && this.teamAccount === team.account;
     const rows = showingTeam ? this.spaces.teamRows(t, team, allSpaces) : [...spaceRows, ...(team ? this.spaces.looseRows(t, team) : [])];
     const tab = (label, on, account) => div().id("sheet-" + label.toLowerCase() + "-spaces").role("button")
-      .accessibility_label("Show " + label).py(3).text_color(on ? t.foreground : t.muted).cursor_pointer()
-      .when(on, el => el.font_semibold().border_b(1).border_color(t.foreground))
-      .hover(s => s.text_color(t.foreground)).on_click((_e, cx) => {
+      .accessibility_label("Show " + label).aria_selected(on).h(23).px(width < 190 ? 4 : 8).rounded(6).flex().items_center()
+      .text_color(on ? t.foreground : t.muted).cursor_pointer()
+      .when(on, el => el.font_semibold().bg(t.raised).border_1().border_color(t.border))
+      .when(!on, el => el.hover(s => s.text_color(t.foreground).bg(t.hover))).on_click((_e, cx) => {
         this.teamAccount = account;
         this.revealedAt = undefined;
         this.scroll.scroll_to_item(0);
@@ -164,9 +165,10 @@ export default class SheetSide extends View {
         if (e.pressed_button !== "left") this.cancelSpaceDrag(cx);
       })
       .when(searchRow, el => el.child(h_flex().flex_none().px(8).child(this.search(t, mac, width))))
-      .child(this.heading(t, narrow ? "" : team ? h_flex().gap(12).items_center()
+      .child(this.heading(t, narrow ? "" : team ? h_flex().gap(2).items_center().p(2).rounded(8).bg(t.hover)
         .child(tab("Spaces", !showingTeam, null))
         .child(tab("Shared", showingTeam, team.account)) : "Spaces").mt(1).mx(narrow ? 0 : 8)
+        .when(!narrow, el => el.h(38).px(team ? 0 : 8))
         .when(narrow, el => el.justify_center().px(0))
         .child(this.button(t, "sheet-new-space", "plus", "New space", () => { this.teamAccount = null; run("mod.open", { name: "mm-new-space" }); })))
       .child(v_flex().id("sheet-spaces").flex_1().min_h(0).px(narrow ? 0 : 8)

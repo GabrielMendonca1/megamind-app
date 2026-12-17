@@ -28,15 +28,16 @@ from the same parts you have.
   Verify the folder before **Link & open**. **Set up projects…** reviews many at
   once. **Add search folder…** includes an extra directory in future searches on
   this computer. **Choose…** links a single folder without moving or cloning it.
-- **Settings → Providers** (`app.settings {section:"providers"}`) shows Agent’s
-  linked accounts on this computer, grouped by provider. **Profile default**
-  is not a per-session override. Refresh after changes in Agent (`/accounts`).
-  The view is read-only and requires `agent_providers_v1` in the local `mm`.
-- The Claude icon in **Projects** opens Agent accounts even before the first
-  login. Name an existing unnamed login first. **Add Claude account** opens
-  `mm usage login anthropic NAME` in a local terminal; finish in the browser,
-  reopen the list, then select the account for Agent's next request. The
-  selection is for the Agent profile, not a particular space or company.
+- **Settings → Providers** (`app.settings {section:"providers"}`) lists Agent’s
+  linked accounts on this computer (`agent_providers_v1`). While open it checks
+  the local profile for changes. **Profile default** is not a session override;
+  check `/accounts` in Agent for the session. With `usage_v1`, local `mm` also
+  checks Claude and Codex consumption and reset times. Missing limits aren't zero.
+- The accounts icon in **Projects** and the usage bar show a short message.
+  Choose **Open Providers** to manage Agent accounts. **Name login** saves an
+  unnamed login; **Add account** starts `mm usage login PROVIDER NAME` in a
+  local terminal. Finish in the browser, refresh, then **Set default** only
+  at the person's request. If the profile and login differ, resolve that in Agent.
 
 - In `megamind` and `main`, **Spaces** shows terminal workspaces. **Shared**
   switches to the company spaces teammates shared (`spaces_list` minus your
@@ -269,7 +270,9 @@ Accent and Custom (enter `#RRGGBB` and Apply). A custom fill uses
 choosing `custom` by hand. `layouts.megamind` stores `desk_background`,
 `tile_spacing` (`"4"`, `"7"`, `"10"`, `"14"`), `space_marks` and `helpers`.
 Dune (light) and Carbon (dark) are the initial themes; the theme picker
-saves a separate choice per appearance on this layout.
+saves a separate choice per appearance on this layout. It shows the MM themes,
+the selected theme and the latest import first. **Show all** expands the
+installed library for that appearance without changing any theme files.
 
 `main` ("Herdr") remains available as the recovery layout. Its active tab joins
 the terminal surface, with Files and Changes beside the panes when open.
