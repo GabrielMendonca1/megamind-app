@@ -103,12 +103,13 @@ mock.module("gpui-base", () => ({
 let chosenLayout: any;
 let deskMode: string | undefined;
 let library: any[] = [];
+let layoutReads = 0, themeReads = 0;
 let pickedTheme: { path: string; contents: string; destination?: string } | undefined;
 afterEach(() => { pickedTheme = undefined; });
 mock.module("herdr", () => ({
   spaces: () => [],
   pickFiles: async () => pickedTheme ? [pickedTheme.path] : null,
-  theme: () => ({ background: "#17191d", foreground: "#eeeeef", border: "#ffffff18", blocked: "#f0705f" }), themes: () => library, fonts: () => [], settings: () => ({ zoom: 1, theme_dark: "graphite", theme_light: "paper" }),
+  theme: () => ({ background: "#17191d", foreground: "#eeeeef", border: "#ffffff18", blocked: "#f0705f" }), themes: () => { themeReads++; return library; }, fonts: () => [], settings: () => ({ zoom: 1, theme_dark: "graphite", theme_light: "paper" }),
   telemetry: () => ({}), playSound: () => {}, props: () => ({ overlay: "settings" }),
   closeOverlay: (id: string) => overlayChanges.push(["close", id]),
   openOverlay: (spec: unknown) => overlayChanges.push(["open", spec]),
@@ -122,7 +123,7 @@ mock.module("herdr", () => ({
     return wslList;
   },
   layout: () => otherLayouts[shown.name] ?? shown,
-  layouts: () => ["example", ...Object.keys(otherLayouts)],
+  layouts: () => { layoutReads++; return ["example", ...Object.keys(otherLayouts)]; },
   run: (cmd: string, args: { name: string }) => {
     if (updateHost) return updateHost.run(cmd);
     commands.push(cmd);
@@ -212,17 +213,23 @@ test("theme shortlist keeps the active and newly imported choices; library expan
     .map((name, i) => ({ name, light: i >= 5, colors: {} }));
   try {
     const view = new Settings();
+    view.person = {};
+    view.initLook();
     view.importedTheme = "mine";
-    const dark = () => view.themePicker({}, false);
-    const light = () => view.themePicker({}, true);
-    for (const name of ["graphite", "mm-carbon", "megamind-dark", "mine"]) expect(control(dark(), `st-t-${name}`)).toBeDefined();
-    expect(control(dark(), "st-t-ink")).toBeUndefined();
-    control(dark(), "st-themes-dark")!.click!({}, { notify() {} });
-    expect(control(dark(), "st-t-ink")).toBeDefined();
-    expect(control(light(), "st-t-paper")).toBeDefined();
-    expect(control(light(), "st-t-other-light")).toBeUndefined();
-    control(dark(), "st-themes-dark")!.click!({}, { notify() {} });
-    expect(control(dark(), "st-t-ink")).toBeUndefined();
+    const render = () => view.look({}, { spawn() {}, notify() {} });
+    layoutReads = themeReads = 0;
+    let page = render();
+    expect([layoutReads, themeReads]).toEqual([1, 1]);
+    for (const name of ["graphite", "mm-carbon", "megamind-dark", "mine"]) expect(control(page, `st-t-${name}`)).toBeDefined();
+    expect(control(page, "st-t-ink")).toBeUndefined();
+    control(page, "st-themes-dark")!.click!({}, { notify() {} });
+    page = render();
+    expect(control(page, "st-t-ink")).toBeDefined();
+    expect(control(page, "st-t-paper")).toBeDefined();
+    expect(control(page, "st-t-other-light")).toBeUndefined();
+    control(page, "st-themes-dark")!.click!({}, { notify() {} });
+    page = render();
+    expect(control(page, "st-t-ink")).toBeUndefined();
   } finally { library = []; record = false; }
 });
 

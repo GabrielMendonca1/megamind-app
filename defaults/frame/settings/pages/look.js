@@ -114,12 +114,12 @@ export const lookPage = {
       });
   },
 
-  layoutPicker(t, cx) {
+  layoutPicker(t, cx, available = layouts()) {
     const current = shared("layout") ?? "main";
     // Shipped looks in the welcome's order, then the person's own; new files show up by themselves.
     const shipped = Object.keys(LOOKS);
     const rank = (n) => (shipped.includes(n) ? shipped.indexOf(n) : shipped.length);
-    const names = [...layouts()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+    const names = [...available].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
     const details = names.includes(current) ? names : [...names, current];
     if (details.join("\n") !== this.previewsOf) this.loadPreviews(details, cx);
     const others = names.filter((name) => name !== current);
@@ -331,11 +331,9 @@ export const lookPage = {
     });
   },
 
-  themePicker(t, light) {
-    const s = settings();
-    const current = light ? s.theme_light : s.theme_dark;
+  themePicker(t, light, current, library) {
     const key = light ? "light" : "dark";
-    const all = themes().filter(x => Boolean(x.light) === light && (x.name === shared("layout") || !layouts().includes(x.name)));
+    const all = library.filter(x => Boolean(x.light) === light);
     const picks = all.filter(x => featured.has(x.name) || x.name === current || x.name === this.importedTheme);
     const expanded = this.allThemes?.[key];
     return v_flex().max_w_full().gap(6)
@@ -466,6 +464,11 @@ export const lookPage = {
 
   look(t, cx) {
     const s = settings();
+    // Both host calls scan disk. Share one snapshot per render, even when
+    // expanding the whole library. Layout-specific themes stay with their layout.
+    const available = layouts();
+    const active = shared("layout");
+    const library = themes().filter(x => x.name === active || !available.includes(x.name));
     const p = this.person;
     const override = "This layout overrides your saved value.";
     // Numbers come back from the host as 32-bit floats: 1.1 reads as 1.100000023841858.
@@ -528,13 +531,13 @@ export const lookPage = {
     return v_flex()
       .w_full()
       .gap(20)
-      .child(this.layoutPicker(t, cx))
+      .child(this.layoutPicker(t, cx, available))
       .child(this.group(t, "Appearance", [
         this.row(t, "Color mode", "Applies across layouts.", this.appearancePicker(t), "appearance"),
       ]))
       .child(this.group(t, "Theme", [
-        this.row(t, "Dark", null, this.themePicker(t, false)),
-        this.row(t, "Light", null, this.themePicker(t, true)),
+        this.row(t, "Dark", null, this.themePicker(t, false, s.theme_dark, library)),
+        this.row(t, "Light", null, this.themePicker(t, true, s.theme_light, library)),
         this.row(t, "Custom theme", this.importNote ?? "Add your own or a downloaded theme file.",
           h_flex().gap(6).flex_wrap()
             .child(this.button(t, "st-theme-copy", "Copy template", (_e, cx) => {
