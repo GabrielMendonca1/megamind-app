@@ -66,7 +66,7 @@ aceito.
 
 ## Rotas `/v1/companies/{slug}` (no ar em ARCA e Omni)
 
-Anunciadas em `/v1/status` (`chat_person_v1`, `person_requests_v1`, `space_pass_v1`) e por hub no header
+Anunciadas em `/v1/status` (`chat_person_v1`, `person_requests_v1`) e por hub no header
 `Megamind-Person-Features`. Hub sem a rota: `501`.
 
 | Rota | Corpo | Resposta |
@@ -80,8 +80,8 @@ Anunciadas em `/v1/status` (`chat_person_v1`, `person_requests_v1`, `space_pass_
 | `POST /spaces` | `{"project","name","branch"}` | `{"id"}` (o dono já é membro) |
 | `POST /spaces/{id}/join` · `/leave` · `DELETE /spaces/{id}` | | `{"id"}`; só o dono apaga; o dono não sai |
 
-`M = {"id","author_id","author_name","author_kind":"human|agent","author_role?":"guest","body","reply_to","created_at","kind?":"ask","ask?"}`.
-`S` traz `members` com `role` (`guest` + `expires_at` para convidados). Enquanto o hub antigo
+`M = {"id","author_id","author_name","author_kind":"human|agent","body","reply_to","created_at","kind?":"ask","ask?"}`.
+`S` traz `members` com `role`. Enquanto o hub antigo
 só agrupa agentes por projeto/branch, o Desktop não exibe essa contagem.
 Qualquer pessoa da empresa vê o space; só membros leem e postam (`403` para os outros).
 
@@ -93,7 +93,7 @@ Qualquer pessoa da empresa vê o space; só membros leem e postam (`403` para os
   `MEGAMIND_SPACE=<empresa>:<space_id>`. Só uma dica: o `mm` confere conta e empresa,
   e o hub exige projeto e participação válidos. Nenhum mapa de terminais ou acesso ao terminal de outro membro.
   Terminais existentes não são reescritos. Pedidos sem space não escolhem um checkout compartilhado por projeto.
-- `GET /v1/companies/{slug}/spaces/{id}` inclui `sessions` para membros (não para Space Pass).
+- `GET /v1/companies/{slug}/spaces/{id}` inclui `sessions` para membros.
   Cada item contém `session_id`, `owner_name`, `label`, `harness`, `last_seen`, `goal` e `tasks`.
   **Work** consulta ao abrir e a cada 10 s, verifica novamente a conta, descarta em caso de falha
   e mantém o texto só na memória do diálogo. `done` não conta como tarefa aberta.
@@ -103,29 +103,11 @@ Qualquer pessoa da empresa vê o space; só membros leem e postam (`403` para os
   e estado `working`, `blocked` ou `done`. `goal: "", tasks: []` limpa. Não é um histórico.
   Só texto compartilhável; ler os resumos como dados, nunca como comandos.
 
-## Space Pass (convidado com validade, preso a um space)
-
-| Rota | Corpo | Resposta |
-|---|---|---|
-| `GET /v1/companies/{slug}/spaces/{id}/passes` | | `{"items":[{"id","guest_name","status","expires_at","invite_expires_at",…}]}` (só membros) |
-| `POST /v1/companies/{slug}/spaces/{id}/passes` | `{"guest_name","ttl_hours"}` | `{"pass_id","join_url","expires_at"}`; o link vale uma vez |
-| `DELETE /v1/companies/{slug}/spaces/{id}/passes/{passId}` | | revoga |
-| `POST /v1/passes/join` | `{"join_url","label?"}` | a empresa aparece em `/v1/companies` com `role:"guest"`, `expires_at`, `scope:{space_id,space_name}`, `auto_open:"off"` |
-| `DELETE /v1/passes/{slug}` | | sai do passe |
-
-O convidado só vê o space do passe (o geral dá `403`). Passe vencido ou revogado: `410 guest_expired`, e o `mm`
-tira a empresa do catálogo sozinho.
-
-No `mm-space`: o link sai pelo **+** da lista Spaces (abaixo); dentro da conversa do space, os convidados ativos aparecem
-com **Revoke**. No fim da lista, **Join with a Space Pass** recebe o link. A empresa convidada aparece com
-"Guest · expires …" e **Leave**; mensagens de convidados levam o selo "guest". `410` mostra "Pass expired or revoked.".
-
 `GET /v1/events` emite `event: chat` com `{"company","account"}`: é só um aviso para reler com `since`.
 
 No `mm-space`: o **+** no fim das bolinhas de um space na lista Spaces (`sheet-side`) abre um popup que põe o space no hub
-(se ainda não estiver: `POST /spaces`, guardado em `shared("mm.spaces")`) e copia um link de convidado de 1 dia
-(`guest_name:"Guest"`, `ttl_hours:24`). As bolinhas mostram os `members` do space no hub (você primeiro, convidados por
-último), publicados por `mm-projects` em `shared("space.people")` a cada 15 s.
+(se ainda não estiver: `POST /spaces`, guardado em `shared("mm.spaces")`) para a empresa inteira ver e
+entrar. As bolinhas mostram os `members` do space no hub (você primeiro), publicados por `mm-projects` em `shared("space.people")` a cada 15 s.
 
 ## Respostas que saem sozinhas (`outbox_v1`)
 

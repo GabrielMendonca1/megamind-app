@@ -13,14 +13,14 @@ export function binding(sp, cat, records, local) {
   // A confirmed hub membership can outlive its checkout. Its shell at home
   // is never a project path or a destination for a project agent.
   if (saved?.noCheckout) return saved.account === cat.account && saved.folder === folder && saved.hub?.account === cat.account &&
-    cat.companies?.some(c => c.slug === saved.company && c.role !== "guest") ? saved : null;
+    cat.companies?.some(c => c.slug === saved.company) ? saved : null;
   const legacy = records?.[folder] ?? records?.[sp.folder];
   // Only migrate authenticated, unambiguous old entries. Never guess by hub name.
   const unique = local.filter((s) => !s.machine && pathKey(s.folder) === folder).length === 1;
   const m = saved ?? (unique && legacy?.hub?.account === cat.account && legacy.name === sp.name ? legacy : null);
   const candidates = [];
   for (const c of cat.companies ?? []) for (const p of cat.projects?.[c.slug] ?? []) {
-    if (c.role === "guest" || !p.id) continue;
+    if (!p.id) continue;
     if (m) {
       if (c.slug === m.company && p.id === m.project && (!saved || (saved.account === cat.account && saved.folder === folder))) return m;
     } else if (p.folder && (folder + "/").startsWith(pathKey(p.folder) + "/")) {

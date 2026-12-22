@@ -48,7 +48,7 @@ function find(id) {
 }
 
 function projectIn(cat, company, project) {
-  const c = cat.companies?.find((x) => x.slug === company && x.role !== "guest");
+  const c = cat.companies?.find((x) => x.slug === company);
   const p = c && cat.projects?.[company]?.find((x) => x.id === project);
   if (!p) throw fail("unknown_project");
   return p;

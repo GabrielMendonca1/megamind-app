@@ -15,7 +15,7 @@ try {
   await mkdir(join(root, 'mm'));
   await writeFile(join(root, 'mm/api.json'), JSON.stringify({ url: 'http://127.0.0.1:1', token: 'fake' }));
   let active = 'a', offline = true, reads = 0, paused;
-  const passes = [];
+  const writes = [];
   const catalog = () => ({ account: active, email: `${active}@test.invalid`, companies: [{ slug: 'team', user: active }],
     projects: { team: [{ id: 'app', folder: 'c:/work' }] } });
   const conv = { channel: 'general', last_message_at: '2026-01-01' };
@@ -32,10 +32,10 @@ try {
       if (paused) await paused;
       return Response.json({ items: [{ id: reads, body }] });
     }
-    if (path.endsWith('/spaces')) return Response.json({ items: ['X', 'Y'].map((id) => ({ id, project_id: 'app' })) });
-    if (path.endsWith('/passes')) {
+    if (options?.method === 'POST') writes.push(path);
+    if (path.endsWith('/spaces')) {
       assert.equal(options.headers['Megamind-Account'], active);
-      passes.push(path);
+      return Response.json({ items: ['X', 'Y'].map((id) => ({ id, project_id: 'app' })) });
     }
     return Response.json({ items: [] });
   };
@@ -74,15 +74,14 @@ try {
   state.shared = { 'mm.catalog': catalog(), 'mm.spaces': records };
   assert.equal(projectOf(state.spaces[0], 'team'), 'app');
   await assert.rejects(shareSpace('X'), /verify/);
-  assert.deepEqual(passes, []);
+  assert.deepEqual(writes, []);
   for (const id of ['X','Y']) records[spaceKey('b', id)] = { ...records['c:/work'], folder: 'c:/work', account: 'b', hub: { id, account: 'b' } };
-  await shareSpace('X'); await shareSpace('Y');
-  assert.deepEqual(passes, ['/v1/companies/team/spaces/X/passes', '/v1/companies/team/spaces/Y/passes']);
+  assert.equal(await shareSpace('X'), 'X'); assert.equal(await shareSpace('Y'), 'Y');
   const target = destination('X');
   state.spaces[0].name = 'renamed';
   await assert.rejects(shareSpace('X', target), /changed/);
   active = 'c';
   await assert.rejects(shareSpace('X'), /account changed/);
-  assert.equal(passes.length, 2);
-  console.log('PASS: account isolation, corrupt cache, stale replies, reconnect, Windows paths and guest destinations');
+  assert.deepEqual(writes, []);
+  console.log('PASS: account isolation, corrupt cache, stale replies, reconnect, Windows paths and share destinations');
 } finally { await rm(root, { recursive: true, force: true }); }

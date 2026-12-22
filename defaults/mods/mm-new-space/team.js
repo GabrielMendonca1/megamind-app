@@ -13,7 +13,7 @@ function selection(t) {
   const team = shared("mm.teamSpaces"), cat = shared("mm.catalog");
   if (!t.account || t.account !== cat?.account || team?.account !== t.account ||
       team.session !== t.session || team.session !== shared("mm.sessionChanged")) return null;
-  const c = cat.companies.find(c => c.slug === t.slug && c.user === t.user && c.role !== "guest");
+  const c = cat.companies.find(c => c.slug === t.slug && c.user === t.user);
   const s = team.rows.find(s => s.slug === t.slug && s.user === t.user && s.id === t.id && s.project === t.project);
   if (!c || !s || !s.name?.trim() || !s.branch) return null;
   const folder = cat.projects?.[t.slug]?.find(p => p.id === t.project)?.folder;
