@@ -67,23 +67,18 @@ if (hub.outbox) {
 } else await hub.answer(cx, env.slug, a, "done", "Feito por aqui."); // One-step answer of an ask addressed to me.
 await until(async () => { await hub.load(cat, true); return hub.company(env.slug).asks.find((x) => x.id === a.id)?.status === "done"; }, "ask answered");
 
-// Space Pass: invite a guest to a space, list and revoke.
+// The conversation of a space.
 const { id: space } = await hub.call(env.slug, "/spaces", "POST", { project: "hello-world", name: "Revisão", branch: "main" });
 await until(async () => { await hub.load(cat, false); return hub.company(env.slug).convs.some((c) => c.channel === "space:" + space); }, "space conversation");
 await hub.show(cx, { slug: env.slug, kind: "space", title: "Revisão", with: "space:" + space });
-const made1 = await hub.call(env.slug, "/spaces/" + space + "/passes", "POST", { guest_name: "Guest", ttl_hours: 24 });
-await hub.passes(env.slug, space);
-assert(made1.join_url && hub.pass.items.some((p) => p.guest_name === "Guest"), "pass listed: " + JSON.stringify(hub.pass));
 assert(hub.outbox === null || Array.isArray(hub.outbox.items), "outbox: " + JSON.stringify(hub.outbox));
-await hub.revoke(cx, env.slug, space, made1.pass_id ?? hub.pass.items[0].id);
-assert(hub.pass.items.every((p) => p.status === "revoked"), "pass revoked: " + JSON.stringify(hub.pass.items));
 
-// Share from the Spaces list: a local space goes to the hub once, then gets a guest link.
+// Share from the Spaces list: a local space goes to the hub once, and sharing again finds it.
 state.spaces = [{ id: "w1", name: "Frete", folder: "/tmp/mm-frete" }];
 state.shared["mm.catalog"] = { ...cat, projects: { [env.slug]: [{ id: "hello-world", folder: "/tmp/mm-frete" }] } };
 const s1 = await shareSpace("w1"), s2 = await shareSpace("w1");
 const made = (await hub.call(env.slug, "/spaces?project=hello-world")).items.filter((s) => s.name === "Frete");
-assert(s1.join_url && s2.join_url && s1.join_url !== s2.join_url && made.length === 1, "share from the list: " + JSON.stringify(made));
+assert(s1 && s1 === s2 && made.length === 1 && made[0].id === s1, "share from the list: " + JSON.stringify(made));
 state.spaces = []; state.shared = {};
 
 // Events: inbox_open, the way main.js subscribes.

@@ -1,5 +1,13 @@
 # Megamind Desktop changelog
 
+## [Unreleased]
+
+### Changed
+- **Share** makes a space visible to your company, so teammates can find it under Shared and join.
+
+### Removed
+- Guest links (Space Pass): inviting outsiders to one space, joining with a link, and the guest list.
+
 ## [0.3.4] - 2026-12-16
 
 ### New

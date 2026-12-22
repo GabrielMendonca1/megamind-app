@@ -626,7 +626,7 @@ export class SpaceList {
   // so they are listed here, never hidden: open one again, or delete it from the server.
   looseRows(t, team) {
     const loose = team.rows.filter(s => s.mine && !s.localIds?.length &&
-      team.companies.some(c => c.slug === s.slug && c.user === s.user && c.role !== "guest"));
+      team.companies.some(c => c.slug === s.slug && c.user === s.user));
     if (!loose.length) return [];
     return [div().id("loose-head").flex_none().px(8).pt(10).pb(3).text_size(11).text_color(t.muted)
       .tooltip("Shared from this account and still on the server for teammates, without a space linked here.").child("Not open here"),
@@ -657,7 +657,7 @@ export class SpaceList {
 
   // Megamind: who is in the space, one line of initials under it (wraps when full),
   // from shared "space.people" (FORK.md).
-  // The "+" at the end shares the space: mm-space makes a one-day guest link and copies it.
+  // The "+" at the end shares the space with the company, through mm-space.
   people(list, t, id, idle) {
     return h_flex().flex_none().pl(15).pb(2).items_start()
       .child(div().w(9).h(9).flex_none().border_l(1).border_b(1).rounded_bl(5).border_color(t.border))
@@ -666,7 +666,7 @@ export class SpaceList {
           .bg(p.color ?? t.raised).text_size(8).font_semibold().text_color(p.fg ?? t.foreground).child(p.initials ?? "?")))
         .when(list.length > 9, (el) => el.child(div().h(16).px(2).flex().items_center().text_size(10.5).text_color(t.dim).child(`+${list.length - 9}`)))
         .child(div().id(`share-${id}`).size(22).role("button").accessibility_label("Share space").rounded_full().flex().items_center().justify_center().cursor_pointer()
-          .border(1).border_dashed().border_color(t.border).text_size(11).text_color(t.muted).tooltip("Share: copy a guest link")
+          .border(1).border_dashed().border_color(t.border).text_size(11).text_color(t.muted).tooltip("Share with the team")
           .hover((s) => s.text_color(t.foreground).border_color(t.muted))
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
           .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "mm-space", kind: "popup", width: 340, height: 178, props: { share: id } }); })
@@ -695,7 +695,7 @@ export class SpaceList {
     let section;
     // Mine are in Spaces (open, or "Not open here"); Shared is what teammates share.
     for (const s of team.rows.filter(s => !s.mine)) {
-      const c = team.companies.find(c => c.slug === s.slug && c.user === s.user && c.role !== "guest");
+      const c = team.companies.find(c => c.slug === s.slug && c.user === s.user);
       if (!c) continue;
       const company = c.name || c.slug;
       if (section !== c.slug) {

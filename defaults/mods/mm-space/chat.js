@@ -23,7 +23,7 @@ export class Hub {
     this.cat = null;
     this.legacyOutbox = false;
     Object.assign(this, { account, companies: [], api: null, open: null, messages: [], outbox: undefined,
-      reply: null, pass: null, busy: false, fresh: false, joined: false, error: "", hint: "Loading…", fullAt: 0 });
+      reply: null, busy: false, fresh: false, error: "", hint: "Loading…", fullAt: 0 });
     this.seen = {};
     if (account) {
       try {
@@ -85,10 +85,9 @@ export class Hub {
     const outbox = scoped ? await api("/v1/outbox") : null;
     const companies = await Promise.all((cat.companies ?? []).map(async (c) => {
       const old = this.company(c.slug);
-      const same = old && old.me === c.user && (old.guest != null) === (c.role === "guest");
+      const same = old && old.me === c.user;
       const all = full || !same || !!old.error;
-      const d = { asks: [], people: [], convs: [], ...(same && old), slug: c.slug, name: c.name || c.slug, me: c.user, error: "",
-        guest: c.role === "guest" ? c.expires_at || "" : null };
+      const d = { asks: [], people: [], convs: [], ...(same && old), slug: c.slug, name: c.name || c.slug, me: c.user, error: "" };
       try {
         const base = "/v1/companies/" + esc(c.slug);
         const [convs, people, asks] = await Promise.all([api(base + "/conversations"), all && api(base + "/people"),
@@ -118,10 +117,10 @@ export class Hub {
 
   // o = { slug, kind: "group" | "dm" | "space" | "own", title, with?: channel or "@handle", person?, ask?, project? }
   show(cx, o) {
-    Object.assign(this, { open: o, messages: [], reply: null, error: "", pass: null });
+    Object.assign(this, { open: o, messages: [], reply: null, error: "" });
     if (!this.api) { this.hint = "Offline. Reconnecting…"; return; }
     return cx.spawn(async (cx) => {
-      try { await Promise.all([this.read(), o.kind === "space" && this.company(o.slug)?.guest == null && this.passes(o.slug, o.with.slice(6)).catch(() => {})]); }
+      try { await this.read(); }
       catch (e) {
         if (this.open === o && e.identity) this.reset(null);
         else if (this.open === o) o.readError = e.message;
@@ -176,13 +175,6 @@ export class Hub {
     return this.act(cx, async () => { await this.api("/hub/" + esc(slug) + "/me/requests/" + esc(ask.id) + "/reply", "POST", { status, result }); this.reply = null; done?.(); });
   }
 
-  // Space Pass: guests of a space (members revoke), and joining or leaving one (guests).
-  async passes(slug, space) {
-    const o = this.open;
-    const { items } = await this.call(slug, "/spaces/" + esc(space) + "/passes");
-    if (o && this.open === o && o.slug === slug && o.with === "space:" + space) this.pass = { space, items };
-  }
-  revoke(cx, slug, space, id) { return this.act(cx, async () => { await this.call(slug, "/spaces/" + esc(space) + "/passes/" + esc(id), "DELETE"); await this.passes(slug, space); }); }
   // mm's site session ended: sign in again in the browser.
   signIn(cx) { return cx.spawn(async (cx) => { const ep = await endpoint(); ep && await fetch(ep.url + "/v1/account/login", { method: "POST",
     headers: { Authorization: "Bearer " + ep.token, "Content-Type": "application/json" }, body: JSON.stringify({ open_browser: true }) }).catch(() => null);
@@ -191,8 +183,6 @@ export class Hub {
     return this.act(cx, async () => { await this.api("/v1/outbox/" + esc(id) + (verb ? "/" + verb : ""), verb ? "POST" : "DELETE", data); this.outbox = await this.api("/v1/outbox"); });
   }
   autoReply(cx, auto) { return this.act(cx, async () => { await this.api("/v1/outbox/settings", "PUT", { auto }); this.outbox = await this.api("/v1/outbox"); }); }
-  join(cx, join_url, done) { return this.act(cx, async () => { await this.api("/v1/passes/join", "POST", { join_url }); this.joined = true; done(); }); }
-  leave(cx, slug) { return this.act(cx, () => this.api("/v1/passes/" + esc(slug), "DELETE")); }
 
   send(cx, text, done) {
     const o = this.open, r = this.reply, body = text.trim(), d = this.company(o?.slug);

@@ -36,16 +36,14 @@ export default class MegamindChat extends View {
     if (popup?.share) return this.initShare(popup);
     this.hub = new Hub((account) => {
       this.filter = account && localStorage.getItem("filter:" + account) || "all";
-      this.expanded = new Set(); this.joining = false;
-      this.compose?.set_value(""); this.joinUrl?.set_value(""); this.search?.set_value("");
+      this.expanded = new Set();
+      this.compose?.set_value(""); this.search?.set_value("");
     });
     this.search = InputState.new({ placeholder: "Search people or conversations" });
     this.search.on("change", (_e, cx) => cx.notify());
     this.compose = InputState.new({ placeholder: "Write a message…" });
     this.compose.on("submit", (_e, cx) => { const v = this.compose.value(); this.hub.send(cx, v, () => this.compose.value() === v && this.compose.set_value("")); });
     this.scroll = ScrollHandle.new();
-    this.joinUrl = InputState.new({ placeholder: "Paste the Space Pass link" });
-    this.joinUrl.on("submit", (_e, cx) => this.hub.join(cx, this.joinUrl.value().trim(), () => { this.joinUrl.set_value(""); this.joining = false; }));
     if (checking()) return;
     const tick = (cx, full) => { this.hub.cat = shared("mm.catalog"); this.hub.refresh(cx, this.hub.cat, full); this.listen(cx); };
     cx.timer.after(0, (cx) => tick(cx, true));
@@ -55,25 +53,23 @@ export default class MegamindChat extends View {
 
   async close() { this.work?.close(); this.closed = true; this.stream?.close?.(); }
 
-  // A separate view, without a Hub. Opening it must never create a guest pass.
+  // A separate view, without a Hub. Opening it must never share the space.
   initShare(props) {
     this.share = { id: props.share };
     try { this.share.target = destination(props.share); }
     catch (e) { this.share.error = e.message; }
   }
 
-  copyPass(cx) {
+  shareWithTeam(cx) {
     const s = this.share;
-    if (checking() || s.busy || !s.target || s.join_url || s.error) return;
+    if (checking() || s.busy || !s.target || s.done || s.error) return;
     s.busy = true; cx.notify();
     cx.spawn(async (cx) => {
       try {
-        const r = await shareSpace(s.id, s.target);
+        await shareSpace(s.id, s.target);
         if (this.closed || shared("mm.catalog")?.account !== s.target.account) return;
-        if (!r.join_url) throw Error("No link returned.");
-        cx.write_to_clipboard(r.join_url);
-        Object.assign(s, r);
-      } catch (e) { s.error = e.message || "Could not make the link."; }
+        s.done = true;
+      } catch (e) { s.error = e.message || "Could not share the space."; }
       finally { s.busy = false; cx.notify(); }
     });
   }
@@ -82,12 +78,12 @@ export default class MegamindChat extends View {
     const s = this.share, target = s.target;
     const error = target && shared("mm.catalog")?.account !== target.account ? "Account changed. Reopen Share." : s.error;
     return v_flex().id("mm-share").size_full().p(14).gap(7).bg(t.popover ?? t.chrome).text_color(t.foreground).text_size(13)
-      .child(div().font_semibold().truncate().child(error ? "Could not share" : s.join_url ? "Link copied" : "Share " + target?.name))
+      .child(div().font_semibold().truncate().child(error ? "Could not share" : s.done ? "Shared with " + target.company : "Share " + target?.name))
       .when(!!target && !error, (el) => el.child(text(12, t.muted, `${target.company} / ${target.project} · ${target.branch}`).truncate()))
-      .child(text(12.5, error ? t.blocked : t.muted, error || (s.join_url ? "One use. Expires " + when(s.expires_at) + "." : "Anyone with this single-use link can join as a guest for one day.")))
+      .child(text(12.5, error ? t.blocked : t.muted, error || (s.done ? "People in the company can find it under Shared and join." : "Everyone in " + target.company + " will be able to see this space and join it.")))
       .child(div().flex_1()).child(h_flex().gap(6).justify_end()
-        .child(this.button(t, "share-ok", error || s.join_url ? "Done" : "Cancel", () => closeOverlay(props().overlay)))
-        .when(!error && !s.join_url, (el) => el.child(this.button(t, "share-copy", s.busy ? "Creating…" : "Copy guest link", (cx) => this.copyPass(cx), true))));
+        .child(this.button(t, "share-ok", error || s.done ? "Done" : "Cancel", () => closeOverlay(props().overlay)))
+        .when(!error && !s.done, (el) => el.child(this.button(t, "share-team", s.busy ? "Sharing…" : "Share with the team", (cx) => this.shareWithTeam(cx), true))));
   }
 
   // The App that opens agents (inbox_open); chat and hub_inbox say something changed.
@@ -226,15 +222,6 @@ export default class MegamindChat extends View {
           })))));
   }
 
-    // Guests of the space (shared from the Spaces list), each revocable.
-  passPanel(t, o) {
-    const h = this.hub, space = o.with.slice(6), live = h.pass.items.filter((p) => !["revoked", "expired"].includes(p.status));
-    return v_flex().px(14).pb(8).gap(6)
-      .children(live.map((p) => h_flex().gap(8).items_center().text_size(12.5).child(this.face(t, 18, p.guest_name))
-        .child(div().flex_1().truncate().child(p.guest_name)).child(text(11.5, t.dim, (p.status === "active" ? "until " : "invite until ") + when(p.status === "active" ? p.expires_at : p.invite_expires_at)))
-        .child(this.button(t, "revoke-" + p.id, "Revoke", (cx) => h.revoke(cx, o.slug, space, p.id)))));
-  }
-
   // What needs me, on top: answers my agents are about to send, and asks waiting for me.
   forYou(t, shown) {
     const h = this.hub, box = h.outbox, drafts = (box?.items ?? []).filter((o) => shown.has(o.company));
@@ -283,9 +270,7 @@ export default class MegamindChat extends View {
     if (h.legacyOutbox) body.child(text(12, t.muted, "Update mm to review held replies for this account.").px(16).py(4));
     if (!q) body.child(this.forYou(t, new Set(h.companies.filter((d) => this.filter === "all" || d.slug === this.filter).map((d) => d.slug))) ?? div());
     for (const d of h.companies.filter((d) => this.filter === "all" || d.slug === this.filter)) {
-      body.child(h_flex().px(16).pr(12).pt(16).pb(4).gap(6).items_center().child(text(12.5, t.muted, d.name).truncate())
-        .when(d.guest != null, (el) => el.child(text(11.5, t.working, "Guest" + (d.guest && " · expires " + when(d.guest)))).child(div().flex_1())
-          .child(this.button(t, "leave-" + d.slug, "Leave", (cx) => h.leave(cx, d.slug)))));
+      body.child(h_flex().px(16).pr(12).pt(16).pb(4).gap(6).items_center().child(text(12.5, t.muted, d.name).truncate()));
       if (d.error) body.child(text(12, t.blocked, d.error).px(16).py(4));
       const own = h.asks(d, null).filter((a) => ACTIVE.includes(a.status)), n = own.filter((a) => a.status === "sent").length;
       if (own.length && match("your agents")) body.child(this.row(t, "own-" + d.slug, { icon: this.face(t, 24, "", "agent"), name: "Your agents",
@@ -304,12 +289,6 @@ export default class MegamindChat extends View {
         last: newer ? (h.toMe(d, newer) ? "asked: " : "you asked: ") + newer.title : this.preview(d, c) || (p.agents?.length ? agents(p.agents.length) : "@" + p.handle),
         open: { slug: d.slug, kind: "dm", title: p.name, with: "@" + p.handle, person: p.handle, project: here(d.slug) } }));
     }
-    body.child(this.joining
-      ? v_flex().child(this.field(t, this.joinUrl, null, this.button(t, "join-go", "Join", (cx) => h.join(cx, this.joinUrl.value().trim(), () => { this.joinUrl.set_value(""); this.joining = false; }), true)))
-        .child(text(12, h.error ? t.blocked : t.dim, h.error || "A Space Pass gives you one space of another company for a while.").px(16))
-      : h_flex().id("mm-join").mx(16).mt(14).gap(6).items_center().cursor_pointer().text_size(12.5).text_color(t.muted).hover((s) => s.text_color(t.foreground))
-        .on_click((_e, cx) => { this.joining = true; h.error = ""; this.joinUrl.focus(); cx.notify(); })
-        .child(svg(ICON("plus")).size(12)).child(h.joined ? "Joined. The space shows up in a moment." : "Join with a Space Pass"));
     if (h.hint === signedOut) body.child(h_flex().px(16).pt(14).gap(8).items_center().child(text(12.5, t.blocked, signedOut).flex_1())
       .child(this.button(t, "mm-signin", "Entrar", (cx) => h.signIn(cx), true)));
     else if (!this.rows) body.child(text(12.5, t.dim, h.companies.length ? q ? "No one found for “" + q + "”." : "" : h.hint || "No companies in Megamind.").px(16).py(10));
@@ -336,14 +315,12 @@ export default class MegamindChat extends View {
         .children((p?.agents ?? []).map((a) => h_flex().pl(44).pr(14).h(24).gap(7).items_center().text_size(12.5)
           .child(svg(ICON("agent")).size(12).text_color(t.muted)).child(div().flex_1().truncate().child(a.note || a.label || "Agent"))
           .child(a.state === "working" ? svg(ICON("spinner")).size(11).text_color(t.working).spin(900) : div().size(7).mx(2).rounded(4).border(1.3).border_color(t[a.state] ?? t.dim))))
-        .when(o.kind === "space" && Boolean(h.pass), (el) => el.child(this.passPanel(t, o)))
         .child(div().h(1).flex_none().bg(t.border))
         .child(v_flex().id("mm-messages").flex_1().min_h(0).px(14).py(8).gap(12).overflow_y_scrollbar().track_scroll(this.scroll).child(div().flex_1())
           .children(items.map((m) => m.title !== undefined ? this.ask(t, d, m) : h_flex().gap(9).items_start().flex_none()
             .child(m.agent ? this.face(t, 22, "", "agent") : this.face(t, 22, m.who))
             .child(v_flex().flex_1().min_w(0).gap(2)
               .child(h_flex().gap(6).items_center().child(div().text_size(12.5).font_semibold().truncate().child(m.who))
-                .when(m.author_role === "guest", (el) => el.child(text(10.5, t.working, "guest").px(5).rounded(4).border(1).border_color(t.border)))
                 .child(text(11.5, t.dim, when(m.created_at))))
               .children(lines(m.body).map((l) => div().text_size(13).child(l))))))
           .when(!items.length && !o.readError && !d?.error && !h.hint, (el) => el.child(text(12.5, t.dim, o.kind === "dm" ? "No messages with " + o.title + " yet." : "No messages yet."))))

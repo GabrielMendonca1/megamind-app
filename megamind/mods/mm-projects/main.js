@@ -357,23 +357,23 @@ export default class MegamindProjects extends View {
       linked.get(k).push(id);
     }
     for (const c of this.companies) {
-      if (!c.user || c.role === "guest") continue;
+      if (!c.user) continue;
       for (const h of this.hubSpaces?.[c.slug] ?? []) {
         if (!h?.id || !h.project_id || !h.name || h.visibility !== "shared" || !Array.isArray(h.members)) continue;
         const identity = JSON.stringify([c.slug, h.id]);
         if (seen.has(identity)) continue;
         seen.add(identity);
-        const joined = h.members.some(x => x.id === c.user && x.role !== "guest");
+        const joined = h.members.some(x => x.id === c.user);
         const faces = this.faces(h, c.user);
         const ids = joined && linked.get(key(c.slug, h.project_id, h.id));
         if (ids) for (const id of ids) people[id] = faces;
         // Only a count, never agent notes, messages or local paths.
         const exact = capable && c.features?.includes(feature);
         const agentCount = exact ? h.members.reduce((n, m) => n + (m.agents?.length ?? 0), 0) : 0;
-        // Mine, and nobody in it (no agent, no guest) since last_active_at: suggest archiving.
+        // Mine, and nobody in it (no agent) since last_active_at: suggest archiving.
         // An older hub has no last_active_at and never suggests it.
         const mine = h.owner ? h.owner === c.user : h.members.some(x => x.id === c.user && x.role === "owner");
-        const busy = h.members.some(x => x.role === "guest" || x.agents?.length);
+        const busy = h.members.some(x => x.agents?.length);
         const last = Date.parse(h.last_active_at ?? "");
         const days = mine && !busy && Number.isFinite(last) ? Math.floor((Date.now() - last) / 864e5) : 0;
         rows.push({ slug: c.slug, user: c.user, id: h.id, project: h.project_id, name: h.name, branch: h.branch,
@@ -390,9 +390,9 @@ export default class MegamindProjects extends View {
       if (x.id && x.id === me) return this.me;
       const label = x.name || x.handle || "?", [bg, fg] = PALETTE[[...label].reduce((n, ch) => n + ch.charCodeAt(0), 0) % PALETTE.length].split(":");
       const initials = label.split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?";
-      return x.role === "guest" ? { initials, name: label + " (guest)", color: "#45391c", fg: "#f2d27a" } : { initials, name: label, color: bg, fg };
+      return { initials, name: label, color: bg, fg };
     };
-    const rank = (x) => (x.id === me ? 0 : x.role === "guest" ? 2 : 1);
+    const rank = (x) => (x.id === me ? 0 : 1);
     return [...hub.members].sort((a, b) => rank(a) - rank(b)).map(face);
   }
 
