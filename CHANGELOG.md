@@ -1,5 +1,21 @@
 # Megamind Desktop changelog
 
+## [0.5.0] - 2026-12-24
+
+### New
+- **Settings → Providers** manages the Agent accounts on this computer: **Use**, **Rename** and **Remove**, for every provider. Removing the account in use says first what will happen. Rename and Remove appear with the next mm; with mm 0.5.0 you can still add accounts and switch Claude and Codex (#31).
+- Teams from more than one Megamind server: add another server by its address, and see, sign in and open invites at each one. Needs the next mm (#29).
+- **Personal sessions**: choose which server, if any, receives the sessions outside company projects. Needs the next mm (#29).
+
+### Changed
+- The usage in the title bar opens a list where you switch accounts, and the accounts button in Projects opens Providers (#31).
+- Reset times are short: "Resets in 1 h 52 min", "Resets Sunday 12:16" (#31).
+- Themes, projects and spaces have a simpler layout (#31).
+
+### Fixed
+- When one server ends your sign-in, its teams say so and offer **Sign in**, instead of looking connected (#29).
+- Settings → Updates asks mm for its own new versions, and reinstalls mm 0.4.x, which cannot update itself (#30).
+
 ## [0.4.0] - 2026-12-23
 
 ### New
