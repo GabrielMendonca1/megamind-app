@@ -1,7 +1,7 @@
 // Unit tests of entry.js: diagnosis, team states, sync spacing, follow-up schedule, scrubbing, URLs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { siteUrl, scrub, teamState, diagnose, TeamSync, FollowUp, FOLLOW_UP, SYNC_GAP, MANUAL_GAP, syncNote, installCommand, PAGES, SITE } from "../entry.js";
+import { siteUrl, teamUrl, serverAddress, scrub, teamState, diagnose, TeamSync, FollowUp, FOLLOW_UP, SYNC_GAP, MANUAL_GAP, syncNote, installCommand, PAGES, SITE } from "../entry.js";
 
 test("site pages come from mm's site, only https (or http on this computer)", () => {
   assert.equal(siteUrl({ site: "https://other.test/some/path?x=1" }, PAGES.home), "https://other.test/app#convites");
@@ -12,6 +12,21 @@ test("site pages come from mm's site, only https (or http on this computer)", ()
   assert.equal(siteUrl(null, PAGES.team("a b/c")), SITE + "/companies/a%20b%2Fc");
   assert.match(installCommand("windows", null), /^irm https:\/\/megamind\.ogtecnologia\.com\.br\/install\.ps1 \| iex$/);
   assert.match(installCommand("macos", { site: "https://s.test" }), /^curl -fsSL https:\/\/s\.test\/install\.sh \| sh$/);
+});
+
+test("a team's page is on its own server; an older mm has one site for all", () => {
+  const two = { site: "https://a.test", servers: [{ site: "https://a.test" }, { site: "https://b.test" }] };
+  assert.equal(teamUrl(two, { slug: "beta", origin: "https://b.test" }), "https://b.test/companies/beta");
+  assert.equal(teamUrl(two, { slug: "x", origin: "https://evil.test" }), "https://a.test/companies/x");
+  assert.equal(teamUrl({ site: "https://site.test" }, { slug: "acme", origin: "https://hub.test" }), "https://site.test/companies/acme");
+});
+
+test("the address a person types for a server", () => {
+  assert.equal(serverAddress(" megamind.acme.com "), "https://megamind.acme.com");
+  assert.equal(serverAddress("https://megamind.acme.com/app"), "https://megamind.acme.com");
+  assert.equal(serverAddress("http://127.0.0.1:8080"), "http://127.0.0.1:8080");
+  assert.equal(serverAddress(new URL(SITE).host), SITE);
+  for (const bad of ["", "   ", "http://acme.com", "two words", "https://a:b@acme.com", "javascript:alert(1)"]) assert.equal(serverAddress(bad), null, bad);
 });
 
 test("scrub keeps the cause and drops secrets, long ids and URL paths", () => {
@@ -153,4 +168,12 @@ test("shared files stay byte-identical across the mods that copy them", async ()
   const read = (mod, file) => readFile(new URL(`../../${mod}/${file}`, import.meta.url), "utf8");
   for (const file of ["entry.js", "local.js"]) assert.equal(await read("mm-projects", file), await read("mm-onboard", file), file);
   for (const mod of ["mm-projects", "mm-new-space"]) assert.equal(await read(mod, "mm.js"), await read("mm-onboard", "mm.js"), mod + "/mm.js");
+});
+
+test("a team is signed out only when its own server ended the sign-in", () => {
+  const status = { servers: [{ site: "https://a.test", signed_in: true }, { site: "https://b.test", signed_in: false }] };
+  const at = (origin, st = status) => teamState({ slug: "x", origin, enrolled: true, stream: "sse" }, st);
+  assert.deepEqual([at("https://b.test").state, at("https://b.test").usable, at("https://b.test").live], ["signed_out", false, false]);
+  assert.equal(at("https://a.test").state, "ready");
+  assert.equal(at("https://b.test", { site: "https://b.test" }).state, "ready"); // an mm with one server
 });

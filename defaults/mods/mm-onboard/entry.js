@@ -7,6 +7,27 @@ export const SITE = "https://megamind.ogtecnologia.com.br";
 // Site pages a person may need. The browser has to be signed in as the account mm uses.
 export const PAGES = { home: "/app#convites", download: "/baixar", team: (slug) => "/companies/" + encodeURIComponent(slug) };
 
+// The pages of a team are on its own server. mm says which servers it is signed in to; an older mm
+// knows one site, which has the pages of every team.
+export function teamUrl(status, team) {
+  const own = status?.servers?.some((s) => s.site === team.origin);
+  return siteUrl(own ? { site: team.origin } : status, PAGES.team(team.slug));
+}
+
+// The server of a team, when it ended this person's sign-in there. The others go on without it.
+export function signedOutServer(status, company) {
+  return status?.servers?.find((s) => s.site === company?.origin && s.signed_in === false) ?? null;
+}
+
+export const host = (site) => { try { return new URL(site).host; } catch { return String(site ?? ""); } };
+
+// The server address a person typed, as an origin, or null: "megamind.acme.com" is enough.
+export function serverAddress(text) {
+  const s = String(text ?? "").trim();
+  const url = siteUrl({ site: /^https?:\/\//i.test(s) ? s : "https://" + s }, "");
+  return s && !/\s/.test(s) && (url !== SITE + "/" || s.includes(new URL(SITE).host)) ? new URL(url).origin : null;
+}
+
 // mm's own site (status.site) when it is a plain https origin (http only on this computer, for
 // development), else the release default. Paths never carry codes, tokens or emails.
 export function siteUrl(status, path = "/") {
@@ -38,14 +59,15 @@ export const TEAM = {
   pending: { label: "Joining", tone: "working", detail: "Invite accepted. The team's server hasn't added you yet; this updates on its own." },
   link_required: { label: "Needs review", tone: "blocked", detail: "The team's server already has an earlier profile for you. A team admin has to review the link before you can join." },
   failed: { label: "Not connected", tone: "blocked", detail: "The team's server couldn't add you. Check again later, or ask a team admin." },
+  signed_out: { label: "Signed out", tone: "blocked", detail: "The team's server ended your sign-in on this computer. Sign in again to reconnect it; your other teams are not affected." },
   error: { label: "Not connected", tone: "blocked", detail: "Megamind couldn't connect this computer to the team yet. It keeps retrying." },
 };
 
-export function teamState(c) {
+export function teamState(c, status) {
   const ds = c?.directory_state, error = c?.sync_error ? scrub(c.sync_error) : "";
   // The directory's word wins when it blocks; a device that works stays usable while a later
   // membership change is still on its way ("pending" with enrolled). Unknown values are ignored.
-  const state = ds === "link_required" || ds === "failed" ? ds
+  const state = signedOutServer(status, c) ? "signed_out" : ds === "link_required" || ds === "failed" ? ds
     : c?.stream === "denied" ? "error"
     : c?.enrolled ? "ready"
       : ds === "pending" ? "pending"
@@ -55,8 +77,8 @@ export function teamState(c) {
   const display = state === "ready" && !live
     ? { label: "Registered", tone: "working", detail: "This computer is registered. Live updates are not confirmed yet." }
     : TEAM[state];
-  return { live, slug: c?.slug ?? "", name: c?.name || c?.slug || "Team", role: c?.role ?? "", state, usable: state === "ready",
-    error: state === "ready" ? "" : error, ...display };
+  return { live, slug: c?.slug ?? "", origin: c?.origin ?? "", name: c?.name || c?.slug || "Team", role: c?.role ?? "", state, usable: state === "ready",
+    error: state === "ready" || state === "signed_out" ? "" : error, ...display };
 }
 
 // What stands between the person and their teams, in the order they can fix it.

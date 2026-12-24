@@ -1,7 +1,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { run, layout, props, spaces, agents, panes, theme, checking, shared, setShared, openOverlay, closeOverlay, exec, appHome, readTextFile, pickFolder, window, notify } from "herdr";
-import { PAGES, siteUrl, diagnose, teamState, TeamSync, FollowUp } from "./entry.js";
+import { teamUrl, diagnose, teamState, scrub, TeamSync, FollowUp } from "./entry.js";
 import { mmInstalled } from "./local.js";
 import { ensureSelfUpdatingMm } from "./mm-bootstrap.js";
 
@@ -76,9 +76,9 @@ export default class MegamindProjects extends View {
     return this.probe.value;
   }
 
-  // A team page (or the invites) in the browser, then a check when the person comes back.
-  browse(cx, path) {
-    cx.open_url(siteUrl(this.status, path));
+  // A team's page in the browser, then a check when the person comes back.
+  browse(cx, team) {
+    cx.open_url(teamUrl(this.status, team));
     this.follow.start();
   }
 
@@ -167,7 +167,7 @@ export default class MegamindProjects extends View {
         if (this.account !== account) { this.reset(account); cx.notify(); }
         const get = (path) => mmCall(api, "GET", path, undefined, account);
         const all = want ? (await this.sync.refresh({ manual: want === "manual" })).companies : await get("/v1/companies");
-        const teams = all.map(teamState);
+        const teams = all.map((c) => teamState(c, this.status));
         const companies = all.filter((_c, i) => teams[i].usable);
         const mark = JSON.stringify([account, companies.map((c) => [c.slug, c.user, c.role]), shared("mm.onboard")]);
         // A link made in the directory may be newer than this copy's cache.
@@ -486,7 +486,23 @@ export default class MegamindProjects extends View {
       .when(Boolean(team.error), (el) => el.child(div().truncate().text_size(11.5).text_color(t.dim).child(team.error)))
       .child(h_flex().gap(8).pt(2)
         .child(btn("team-check", this.checkingNow ? "Checking…" : "Check again", team.tone !== "blocked", (_e, cx) => this.refresh(cx, "manual")))
-        .when(team.tone === "blocked", (el) => el.child(btn("team-site", "Open on the site", true, (_e, cx) => this.browse(cx, PAGES.team(team.slug))))));
+        .when(team.state === "signed_out", (el) => el.child(btn("team-login", this.signingIn ? "Finish in the browser…" : "Sign in", true, (_e, cx) => this.login(cx, team))))
+        .when(team.tone === "blocked" && team.state !== "signed_out", (el) => el.child(btn("team-site", "Open on the site", true, (_e, cx) => this.browse(cx, team)))));
+  }
+
+  // Signs in again at the server of one team. mm opens the browser; the follow-up reads the result.
+  login(cx, team) {
+    if (this.signingIn) return;
+    this.signingIn = true;
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        await mmCall(this.api, "POST", "/v1/account/login", { open_browser: true, site: team.origin });
+        this.follow.start();
+      } catch (e) { notify({ title: "Couldn’t open the sign-in", body: scrub(e?.message ?? e), level: "error" }); }
+      this.signingIn = false;
+      cx.notify();
+    });
   }
 
   render(cx) {
