@@ -169,3 +169,11 @@ test("shared files stay byte-identical across the mods that copy them", async ()
   for (const file of ["entry.js", "local.js"]) assert.equal(await read("mm-projects", file), await read("mm-onboard", file), file);
   for (const mod of ["mm-projects", "mm-new-space"]) assert.equal(await read(mod, "mm.js"), await read("mm-onboard", "mm.js"), mod + "/mm.js");
 });
+
+test("a team is signed out only when its own server ended the sign-in", () => {
+  const status = { servers: [{ site: "https://a.test", signed_in: true }, { site: "https://b.test", signed_in: false }] };
+  const at = (origin, st = status) => teamState({ slug: "x", origin, enrolled: true, stream: "sse" }, st);
+  assert.deepEqual([at("https://b.test").state, at("https://b.test").usable, at("https://b.test").live], ["signed_out", false, false]);
+  assert.equal(at("https://a.test").state, "ready");
+  assert.equal(at("https://b.test", { site: "https://b.test" }).state, "ready"); // an mm with one server
+});

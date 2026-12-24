@@ -4,7 +4,7 @@ import { theme, props, closeOverlay, setShared, shared, window, checking } from 
 import { macAccess } from "./mac-access.js";
 import { ProjectSetup } from "./setup.js";
 import { mmApi, mmCall } from "./mm.js";
-import { PAGES, SITE, siteUrl, teamUrl, serverAddress, diagnose, teamState, TeamSync, FollowUp, syncNote, installCommand } from "./entry.js";
+import { PAGES, SITE, host, siteUrl, teamUrl, serverAddress, diagnose, teamState, TeamSync, FollowUp, syncNote, installCommand } from "./entry.js";
 import { mmInstalled, mmResume } from "./local.js";
 
 const STARTING = 30000; // how long "Start Megamind" waits for mm to answer
@@ -70,7 +70,8 @@ export default class MegamindOnboard extends View {
       this.diag = { kind: "checking" };
       return;
     }
-    this.teams = (r.companies ?? []).map(teamState);
+    this.status = latest;
+    this.teams = (r.companies ?? []).map((c) => teamState(c, latest));
     if (r.synced) this.syncError = r.error ?? null;
     this.error = null;
     // Happy path as before: every team already connected at the first look goes straight to the projects.
@@ -93,10 +94,11 @@ export default class MegamindOnboard extends View {
     this.load(cx, "manual");
   }
 
-  // Without an address mm signs in again where the person was. A new address adds that server's teams.
-  login(cx) {
+  // Without an address mm signs in again where the person was. A new address adds that server's teams;
+  // `at` is a server the person already has, whose sign-in ended.
+  login(cx, at) {
     if (this.signingIn || this.status?.login?.state === "pending") return;
-    const site = this.asksAddress ? serverAddress(this.address.value()) : undefined;
+    const site = at ?? (this.asksAddress ? serverAddress(this.address.value()) : undefined);
     if (site === null) { this.addressError = "Digite o endereço do Megamind da sua empresa, por exemplo megamind.suaempresa.com."; cx.notify(); return; }
     this.signingIn = true;
     cx.spawn(async (cx) => {
@@ -110,7 +112,7 @@ export default class MegamindOnboard extends View {
         this.diag = { kind: "login_pending" };
         this.error = null;
       } catch (e) {
-        this[site ? "addressError" : "error"] = String(e?.message ?? e);
+        this[site && !at ? "addressError" : "error"] = String(e?.message ?? e);
       }
       this.signingIn = false;
       cx.notify();
@@ -226,6 +228,44 @@ export default class MegamindOnboard extends View {
     }
   }
 
+  // Where the sessions outside company projects go. Nowhere until the person chooses a server.
+  setHome(cx, site) {
+    if (this.settingHome) return;
+    this.settingHome = true;
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try { this.status = await mmCall(this.api, "PUT", "/v1/account/home", { site }); this.error = null; }
+      catch (e) { this.error = String(e?.message ?? e); }
+      this.settingHome = false;
+      cx.notify();
+    });
+  }
+
+  // The servers of the account (an mm that knows several): the sign-in, the invites and the personal
+  // sessions belong to each one.
+  servers(t) {
+    const list = this.status?.servers ?? [], home = this.status?.home ?? "";
+    if (!list.length) return div();
+    const link = (id, label, onClick) => div().id(id).flex_none().text_size(12).text_color(t.accent).cursor_pointer().hover((s) => s.opacity(0.8)).on_click(onClick).child(label);
+    const choice = (id, site, label) => h_flex().id(id).gap(8).py(3).items_center()
+      .when(site !== home && !this.settingHome, (el) => el.cursor_pointer().on_click((_e, cx) => this.setHome(cx, site)))
+      .child(div().size(11).flex_none().rounded_full().border_1().border_color(site === home ? t.accent : t.dim).when(site === home, (el) => el.bg(t.accent)))
+      .child(div().min_w(0).truncate().text_size(12.5).text_color(site === home ? t.foreground : t.muted).child(label));
+    return v_flex().gap(4).pt(10).border_t_1().border_color(t.border)
+      .child(div().text_size(12).font_semibold().text_color(t.muted).child(list.length > 1 ? "Servers" : "Server"))
+      .children(list.map((s, i) => v_flex().id("server-" + i).py(3).gap(1)
+        .child(h_flex().gap(10).items_center()
+          .child(div().flex_1().min_w(0).truncate().text_size(12.5).text_color(t.foreground).child(host(s.site)))
+          .child(s.signed_in === false ? link("server-login-" + i, "Entrar", (_e, cx) => this.login(cx, s.site))
+            : link("server-invites-" + i, "Invites", (_e, cx) => this.browse(cx, siteUrl({ site: s.site }, PAGES.home)))))
+        .child(div().truncate().text_size(11.5).text_color(s.signed_in === false ? t.blocked : t.dim)
+          .child(s.signed_in === false ? "Signed out by the server" : s.error ? "Not answering. Megamind keeps trying." : s.account?.email ?? ""))))
+      .child(div().pt(8).text_size(12).font_semibold().text_color(t.muted).child("Personal sessions"))
+      .child(this.para(t, "Sessions outside company projects. The server you choose receives them, so your own agents (the Duet) can find them. Choose one you trust with personal work."))
+      .child(choice("home-none", "", "Only this computer"))
+      .children(list.filter((s) => s.signed_in !== false || s.site === home).map((s, i) => choice("home-" + i, s.site, host(s.site))));
+  }
+
   team(t, team) {
     const color = { done: t.done, working: t.working, blocked: t.blocked }[team.tone] ?? t.muted;
     const site = ["link_required", "failed", "error"].includes(team.state);
@@ -237,7 +277,9 @@ export default class MegamindOnboard extends View {
       .when(Boolean(team.detail), (el) => el.child(div().pl(15).text_size(12).line_height("18px").text_color(t.muted).child(team.detail)))
       .when(Boolean(team.error), (el) => el.child(div().pl(15).truncate().text_size(11.5).text_color(t.dim).child(team.error)))
       .when(site, (el) => el.child(div().id("site-" + team.slug).pl(15).self_start().cursor_pointer().text_size(12).text_color(t.accent)
-        .hover((s) => s.opacity(0.8)).on_click((_e, cx) => this.browse(cx, teamUrl(this.status, team))).child("Open this team on the site")));
+        .hover((s) => s.opacity(0.8)).on_click((_e, cx) => this.browse(cx, teamUrl(this.status, team))).child("Open this team on the site")))
+      .when(team.state === "signed_out", (el) => el.child(div().id("login-" + team.slug).pl(15).self_start().cursor_pointer().text_size(12).text_color(t.accent)
+        .hover((s) => s.opacity(0.8)).on_click((_e, cx) => this.login(cx, team.origin)).child("Entrar")));
   }
 
   // Signed in: no team (personal use, invites in the browser) or each team's state.
@@ -245,7 +287,7 @@ export default class MegamindOnboard extends View {
     const email = this.diag.email, teams = this.teams;
     const as = email ? ` signed in as ${email}` : "";
     const later = ["mm-later", "Not now", false, () => this.close("signed_in")];
-    const invites = ["mm-invites", this.openingInvites ? "Checking…" : "View invites", false, (_e, cx) => this.invites(cx)];
+    const invites = !this.status?.servers?.length && ["mm-invites", this.openingInvites ? "Checking…" : "View invites", false, (_e, cx) => this.invites(cx)];
     const again = (primary) => ["mm-check", this.checkingNow ? "Checking…" : "Check again", primary, (_e, cx) => this.load(cx, "manual")];
     if (this.adding) return ["Outro servidor", [
       this.para(t, "Digite o endereço do Megamind da outra empresa. As equipes dele aparecem junto com as que você já tem."),
@@ -259,14 +301,15 @@ export default class MegamindOnboard extends View {
     if (!teams.length) return ["You're signed in", [
       this.para(t, `${email ? email + " isn't" : "This account isn't"} on a team yet. Start with your own projects now; nothing is shared until you join a team.`),
       this.para(t, `Invited by email? Open your invites in the browser${as} and accept them there. Back here, the team shows up on its own.`),
-      note ? this.para(t, note, t.blocked) : div()],
+      note ? this.para(t, note, t.blocked) : div(),
+      v_flex().id("teams").flex_1().min_h(0).overflow_y_scrollbar().child(this.servers(t))],
     [add, invites, again(false), ["mm-personal", "Start with my projects", true, () => this.close("personal")]]];
     const ready = teams.filter((x) => x.usable).length;
     const head = teams.every((team) => team.live) ? "Your teams are connected." : ready === teams.length ? "This computer is registered with your teams." : ready ? `Registered with ${ready} of ${teams.length} teams. The others keep updating here.` : "Your teams aren't connected yet. This updates on its own.";
     return [teams.length > 1 ? "Your teams" : "Your team", [
       this.para(t, head + (email ? ` Signed in as ${email}.` : "")),
       note ? this.para(t, note, t.blocked) : div(),
-      v_flex().id("teams").flex_1().min_h(0).overflow_y_scrollbar().children(teams.map((x) => this.team(t, x)))],
+      v_flex().id("teams").flex_1().min_h(0).overflow_y_scrollbar().children(teams.map((x) => this.team(t, x))).child(this.servers(t))],
     ready ? [add, invites, again(false), ["mm-continue", "Continue", true, (_e, cx) => this.startSetup(cx)]] : [later, add, invites, again(true)]];
   }
 

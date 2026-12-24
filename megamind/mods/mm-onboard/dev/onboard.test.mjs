@@ -370,3 +370,37 @@ test("with every team connected, the servers are one step back from the projects
   await d.click("mm-server");
   assert.ok(d.has("mm-add"));
 });
+
+const two = (over = {}) => [
+  { site: "https://site.test", signed_in: true, account: { email: "ana@example.test" } },
+  { site: "https://beta.test", signed_in: true, account: { email: "ana@beta.test" }, ...over },
+];
+
+test("a server that ended the sign-in says so and signs in again there; the other team goes on", async () => {
+  mm.signIn();
+  mm.status.servers = two({ signed_in: false, error: "signed out by the server: run mm login https://beta.test" });
+  mm.companies = [team("acme", { origin: "https://site.test", enrolled: true, stream: "sse" }),
+    team("beta", { origin: "https://beta.test", enrolled: true, sync_error: "https://beta.test: signed out by the server: run mm login" })];
+  const d = await open();
+  assert.match(d.text(), /Signed out/);
+  assert.match(d.text(), /Registered with 1 of 2 teams/);
+  assert.ok(!d.text().includes("run mm login"));
+  await d.click("login-beta");
+  assert.deepEqual(mm.login, { open_browser: true, site: "https://beta.test" });
+});
+
+test("invites open at each server; personal sessions stay here until the person chooses one", async () => {
+  mm.signIn();
+  mm.status.servers = two();
+  mm.companies = [team("acme", { origin: "https://site.test", sync_error: "403" })];
+  const d = await open();
+  assert.ok(!d.has("mm-invites"));
+  await d.click("server-invites-1");
+  assert.deepEqual(d.cx.opened, ["https://beta.test/app#convites"]);
+  assert.equal(mm.status.home, undefined);
+  await d.click("home-1");
+  assert.equal(mm.status.home, "https://beta.test");
+  await d.click("home-none");
+  assert.equal(mm.status.home, "");
+  assert.equal(mm.count("PUT /v1/account/home"), 2);
+});
