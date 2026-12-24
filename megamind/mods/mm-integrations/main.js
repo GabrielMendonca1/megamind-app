@@ -1,6 +1,6 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { exec, home, window, theme, checking, props, closeOverlay } from "herdr";
+import { exec, home, window, theme, checking, props, openOverlay, closeOverlay } from "herdr";
 import { join } from "path";
 
 // Integrations: a mirror of `mm integrations`. The list, states and texts come
@@ -67,7 +67,10 @@ export default class MegamindIntegrations extends View {
       cx.notify();
       // A connect that answered "pending" (the Duet sign-in happens in the browser) or Entrar:
       // re-read the list until the CLI reports it connected, for a few minutes.
-      const done = this.waiting === "account" ? this.account?.state === "connected"
+      // Signed in to several servers, the account stays connected while one still asks for a sign-in; a
+      // personal agent is a new row, not a state of the one that shows the address.
+      const done = this.waiting === "account" ? this.account?.state === "connected" && !this.account.actions?.includes("login")
+        : this.waiting?.split("@")[0] === "agents" ? this.agents().some((name) => !this.known.includes(name))
         : this.items?.find((i) => i.name === this.waiting)?.state === "connected";
       if (done) this.message = null;
       if (!this.waiting || done || Date.now() >= this.pollUntil) this.waiting = null;
@@ -78,8 +81,11 @@ export default class MegamindIntegrations extends View {
     });
   }
 
+  agents() { return (this.items ?? []).map((i) => i.name).filter((name) => name.startsWith("agent-")); }
+
   action(item, verb, cx) {
     if (this.busy) return;
+    this.known = this.agents();
     this.busy = verb + ":" + item.name;
     this.error = null;
     this.message = null;
@@ -101,6 +107,12 @@ export default class MegamindIntegrations extends View {
   // Entrar: `mm login` opens the browser and waits there, so it runs beside the dialog, not as its busy state.
   login(cx) {
     if (this.waiting === "account") return;
+    // Without a server mm can't tell where to sign in: the teams dialog asks for the address.
+    if (this.account && !this.account.site) {
+      closeOverlay(props().overlay);
+      openOverlay({ mod: "mm-onboard", kind: "dialog", width: 520, height: 460 });
+      return;
+    }
     this.waiting = "account";
     this.pollUntil = Date.now() + LOGIN_MS;
     this.error = null;
@@ -111,7 +123,7 @@ export default class MegamindIntegrations extends View {
         const r = await exec(await mmPath(), ["login"], { timeout: LOGIN_MS });
         if (r.code !== 0) this.error = (r.stderr || r.stdout).trim().split("\n").pop() || "O mm login falhou.";
       } catch (e) { this.error = e.message; }
-      if (this.error) { this.waiting = null; this.message = null; }
+      this.waiting = this.message = null; // finished either way; another server may still ask
       this.refresh(cx, true);
     });
     this.refresh(cx, true);
