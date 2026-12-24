@@ -80,6 +80,7 @@ dessa instância e não tenta localizá-la ou encerrá-la na inicialização.
 | `megamind/mods/mm-space/main.js`, `personal.js` | handle `personal_spaces` do `mm`: os conectores do dono (o Duet) listam, criam, renomeiam, apagam e mudam a visibilidade (Só eu ↔ Space da empresa, via proxy do `mm`) dos spaces deste computador pela área pessoal; responde em `/v1/device-commands/{id}/result` com `data` |
 | `megamind/mods/mm-space/main.js`, `inbox.js` | handle `session_open` do `mm`: a sessão sem pai vai para uma aba do space ligado à pasta ou ao projeto (o `mm` roda o terminal com `herdr.space`), senão `no_space` → Background |
 | `defaults/mods/sheet-side/spaces.js`, `megamind/mods/mm-space/work.js` | **Work** consulta a atividade autorizada do space em memória. Não usa o quadro do projeto nem persiste metas e tarefas. |
+| `megamind/mods/mm-space/board.js`, `board-view.js` | quadro da empresa (`company_board_v1` no `mm` e na empresa; sem os dois, some): Open, Taken, Done e Notes, com página por post, aberto pela linha **Board** do painel Megamind ou pela paleta. Lê e escreve só pelo proxy do `mm`, em memória; o evento `board` avisa pela área compartilhada `mm.board`. Testes: `dev/board.check.mjs`, dentro de `scripts/megamind-regression.mjs` |
 
 ## Marca do Desktop
 

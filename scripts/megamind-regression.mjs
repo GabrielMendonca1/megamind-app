@@ -8,6 +8,7 @@ import { state } from 'herdr';
 import { Hub } from '../megamind/mods/mm-space/chat.js';
 import { destination, shareSpace } from '../megamind/mods/mm-space/share.js';
 import { projectOf } from '../megamind/mods/mm-space/inbox.js';
+import { checkBoard } from '../megamind/mods/mm-space/dev/board.check.mjs';
 import { spaceKey } from '../megamind/mods/mm-space/binding.js';
 
 const root = process.env.MEGAMIND_HOME = await mkdtemp(join(tmpdir(), 'mm-check-'));
@@ -83,5 +84,6 @@ try {
   active = 'c';
   await assert.rejects(shareSpace('X'), /account changed/);
   assert.deepEqual(writes, []);
-  console.log('PASS: account isolation, corrupt cache, stale replies, reconnect, Windows paths and share destinations');
+  await checkBoard();
+  console.log('PASS: account isolation, corrupt cache, stale replies, reconnect, Windows paths and share destinations, company board');
 } finally { await rm(root, { recursive: true, force: true }); }

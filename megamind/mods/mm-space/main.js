@@ -1,8 +1,10 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, Input, InputState, ScrollHandle } from "gpui-base";
-import { run, theme, shared, setShared, checking, spaces, closeOverlay, props } from "herdr";
+import { run, theme, shared, setShared, checking, spaces, closeOverlay, openOverlay, props } from "herdr";
 import { destination, shareSpace } from "./share.js";
 import { SpaceWork } from "./work.js";
+import { BoardView } from "./board-view.js";
+import { Board } from "./board.js";
 import { Hub, ACTIVE } from "./chat.js";
 import { endpoint, signedOut } from "./api.js";
 import { openEvents } from "./events.js";
@@ -31,9 +33,10 @@ function when(iso) {
 
 export default class MegamindChat extends View {
   init(initial, cx) {
-    const popup = props()?.share || props()?.work ? props() : initial;
+    const popup = props()?.share || props()?.work || props()?.board ? props() : initial;
     if (popup?.work) { this.work = new SpaceWork(popup.work, cx); return; }
     if (popup?.share) return this.initShare(popup);
+    if (popup?.board) { this.boardView = new BoardView(popup.board, cx); return; }
     this.hub = new Hub((account) => {
       this.filter = account && localStorage.getItem("filter:" + account) || "all";
       this.expanded = new Set();
@@ -51,7 +54,7 @@ export default class MegamindChat extends View {
     cx.timer.every(1000, (cx) => this.hub.outbox?.items?.some((o) => o.send_at) && cx.notify()); // countdowns
   }
 
-  async close() { this.work?.close(); this.closed = true; this.stream?.close?.(); }
+  async close() { this.work?.close(); this.boardView?.close(); this.closed = true; this.stream?.close?.(); }
 
   // A separate view, without a Hub. Opening it must never share the space.
   initShare(props) {
@@ -103,6 +106,10 @@ export default class MegamindChat extends View {
           }
           if (kind === "inbox_open") this.inbox(cx, api, ev);
           if (kind === "session_open") this.sessionOpen(cx, api, ev);
+          if (kind === "board" && (!ev.account || ev.account === this.hub.account)) {
+            setShared("mm.board", { at: Date.now() }); // an open board reads it again
+            this.hub.refresh(cx, this.hub.cat, true);
+          }
           if (kind === "personal_spaces") this.personalSpaces(cx, api, ev);
           if (["chat", "hub_inbox", "inbox_open", "outbox"].includes(kind)) this.hub.refresh(cx, this.hub.cat, kind !== "chat");
         });
@@ -171,7 +178,7 @@ export default class MegamindChat extends View {
   row(t, id, o) {
     this.rows++;
     return h_flex().id(id).mx(8).px(8).h(46).gap(10).items_center().rounded(7).cursor_pointer().flex_none()
-      .hover((s) => s.bg(t.hover)).on_click((_e, cx) => { this.compose.set_value(""); this.hub.show(cx, o.open); cx.notify(); }).child(o.icon)
+      .hover((s) => s.bg(t.hover)).on_click((_e, cx) => { if (o.click) return o.click(); this.compose.set_value(""); this.hub.show(cx, o.open); cx.notify(); }).child(o.icon)
       .child(v_flex().flex_1().min_w(0).gap(1)
         .child(h_flex().gap(6).child(div().flex_1().truncate().when(o.unread, (el) => el.font_semibold()).child(o.name)).child(text(11.5, t.dim, when(o.time))))
         .child(h_flex().gap(6).items_center().child(text(12, o.unread ? t.foreground : t.muted, o.last).flex_1().truncate())
@@ -275,6 +282,9 @@ export default class MegamindChat extends View {
       const own = h.asks(d, null).filter((a) => ACTIVE.includes(a.status)), n = own.filter((a) => a.status === "sent").length;
       if (own.length && match("your agents")) body.child(this.row(t, "own-" + d.slug, { icon: this.face(t, 24, "", "agent"), name: "Your agents",
         time: own[0].created_at, unread: n > 0, last: (n ? n + " waiting for you · " : "") + own[0].title, open: { slug: d.slug, kind: "own", title: "Your agents" } }));
+      if (d.board && match("board quadro")) body.child(this.row(t, "b-" + d.slug, { icon: this.face(t, 24, "", "layers"), name: "Board",
+        time: d.board.at, last: d.board.count ? `${d.board.count} open ${d.board.count === "1" ? "task" : "tasks"} · ${d.board.title}` : "No open tasks",
+        click: () => openOverlay({ mod: "mm-space", kind: "dialog", width: 1060, height: 660, props: { board: d.slug } }) }));
       const g = d.convs.find((c) => c.kind === "group");
       if (g && match("geral")) body.child(this.row(t, "g-" + d.slug, { icon: this.face(t, 24, "", "hash"), name: "geral", time: g.last_message_at,
         unread: h.unread(g, d.slug), last: this.preview(d, g), open: { slug: d.slug, kind: "group", title: "geral", with: g.channel } }));
@@ -339,6 +349,7 @@ export default class MegamindChat extends View {
     const t = theme();
     if (this.work) return this.work.render(t);
     if (this.share) return this.shareView(t);
+    if (this.boardView) return this.boardView.render(t);
     if (!checking() && this.hub.account && shared("mm.catalog")?.account !== this.hub.account) this.hub.reset(null);
     return v_flex().id("mm-space").size_full().when(!props()?.desk, el => el.bg(t.chrome)).text_color(t.foreground).text_size(props()?.desk ? 12 : 13).child(this.hub.open ? this.conversation(t) : this.list(t));
   }

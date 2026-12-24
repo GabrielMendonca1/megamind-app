@@ -30,9 +30,10 @@ export async function connect(email, accountId) {
     if (!r.ok) {
       const e = r.status === 409 ? await r.json().catch(() => null) : null, code = e?.error;
       if (code === "account_changed") throw changed("The account changed. Refreshing…");
-      throw Error(r.status === 501 ? old : r.status === 410 ? "Pass expired or revoked."
+      throw Object.assign(Error(r.status === 501 ? old : r.status === 410 ? "Pass expired or revoked."
+        : code === "already_taken" ? "Someone else took this task."
         : code === "hub_rejected" ? "The hub refused it" + (e.hub?.message ? ": " + e.hub.message : ".") // an outbox answer stays as a draft
-        : r.status === 409 ? "Conflict on the hub. Refresh and try again." : `mm could not finish the request (${r.status}).`);
+        : r.status === 409 ? "Conflict on the hub. Refresh and try again." : `mm could not finish the request (${r.status}).`), { status: r.status });
     }
     return r.status === 204 ? null : r.json();
   };
