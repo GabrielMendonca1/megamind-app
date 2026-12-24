@@ -20,7 +20,15 @@ const refusals = new Map([
   ["not_confirmed", "Agent didn’t confirm the change. Update Agent in Settings → Updates, then try again."],
 ]);
 const usageError = "Usage unavailable. Refresh to retry.";
-const time = ms => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+// The host's toLocale… ignores its options, so times are put together here.
+const two = n => String(n).padStart(2, "0");
+const time = ms => { const d = new Date(ms); return `${two(d.getHours())}:${two(d.getMinutes())}`; };
+export function resetsAt(ms, now = Date.now()) {
+  const minutes = Math.max(1, Math.round((ms - now) / 60000));
+  if (minutes < 60) return `Resets in ${minutes} min`;
+  if (minutes < 24 * 60) return `Resets in ${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
+  return `Resets ${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][new Date(ms).getDay()]} ${time(ms)}`;
+}
 
 // The two with quotas and browser sign-in first, the rest as mm lists them.
 function arrange(groups) {
@@ -59,14 +67,13 @@ function limit(t, label, window) {
   const used = Math.max(0, Math.min(100, window.used));
   const fill = used >= 90 ? t.blocked : used >= 75 ? t.working : t.accent;
   const reset = window.resets;
-  const day = reset && new Date(reset).toLocaleDateString([], { month: "short", day: "numeric" });
   return v_flex().flex_grow(1).flex_basis(155).gap(5)
     .child(h_flex().items_center().justify_between().gap(6).text_size(11)
       .child(div().text_color(t.muted).child(label))
       .child(div().font_medium().text_color(t.foreground).child(`${Math.round(used)}% used`)))
     .child(div().h(4).w_full().rounded(2).bg(t.control).overflow_hidden()
       .when(used > 0, el => el.child(div().h_full().w(`${used}%`).bg(fill).rounded(2))))
-    .when(!!reset, el => el.child(div().text_color(t.dim).text_size(10.5).child(`Resets ${day} · ${time(reset)}`)));
+    .when(!!reset, el => el.child(div().text_color(t.dim).text_size(10.5).child(resetsAt(reset))));
 }
 
 export const providersPage = {
@@ -220,6 +227,7 @@ export const providersPage = {
       edit.input = InputState.new({ placeholder: "Name, e.g. work" });
       edit.input.set_value(account.name);
       edit.input.on("change", (_e, cx) => { edit.error = null; cx.notify(); });
+      edit.input.on("submit", (_e, cx) => { if (list.edit === edit && !edit.busy) this.saveName(list, group, cx); });
       edit.input.focus();
     }
     cx.notify();
@@ -293,7 +301,7 @@ export const providersPage = {
             .child(div().min_w(0).truncate().tooltip(a.name || "This login has no name yet")
               .text_size(13).font_medium().text_color(t.foreground).child(label))
             .when((a.default || !a.name) && !warning, el => el.child(this.pill(t, "In use", "accent"))))
-          .when(canUse, el => el.child(this.button(t, `st-switch-${id}-${i}`, "Use", disabled ? null : (_e, cx) => this.changeAccount(list, [{ action: "use", provider: id, name: a.name }], cx))))
+          .when(canUse && !edit, el => el.child(this.button(t, `st-switch-${id}-${i}`, "Use", disabled ? null : (_e, cx) => this.changeAccount(list, [{ action: "use", provider: id, name: a.name }], cx))))
           .when(!!list.manage && !edit, el => el
             .child(this.accountIcon(t, `st-rename-${id}-${i}`, "pencil", a.name ? `Rename ${label}` : "Name this login", begin("rename")))
             .child(this.accountIcon(t, `st-remove-${id}-${i}`, "trash", `Remove ${label}`, begin("remove")))))

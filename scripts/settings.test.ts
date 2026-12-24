@@ -1109,6 +1109,12 @@ test("Providers matches quotas by exact provider and login; switching is explici
   } finally { globalThis.fetch = realFetch; }
 });
 
+test("reset times are short and say how long is left", async () => {
+  const { resetsAt } = await import("../defaults/frame/settings/pages/providers.js");
+  const now = new Date(2026, 11, 24, 12, 16, 34).getTime(), at = (min: number) => resetsAt(now + min * 60000, now);
+  expect([at(-5), at(42), at(120), at(135), at(3 * 1440)]).toEqual(["Resets in 1 min", "Resets in 42 min", "Resets in 2 h", "Resets in 2 h 15 min", "Resets Sunday 12:16"]);
+});
+
 test("Providers renames and removes accounts through mm, says what a removal does and shows refusals", async () => {
   const realFetch = globalThis.fetch;
   const writes: any[] = [];

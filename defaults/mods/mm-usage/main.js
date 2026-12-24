@@ -24,9 +24,10 @@ export async function request(method, path, body, account) {
 const pct = (w) => Math.round(Math.max(0, Math.min(100, w.used)));
 const label = (a) => a.error ?? ([a.session && `${pct(a.session)}% 5h`, a.weekly && `${pct(a.weekly)}% wk`].filter(Boolean).join(" · ") || "Usage unavailable");
 const tightest = (a) => [a.session, a.weekly].filter(Boolean).sort((x, y) => y.used - x.used)[0];
+// The host's toLocale… ignores its options, so times are put together here.
 const when = (ms) => {
-  const d = new Date(ms), time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  return d.toDateString() === new Date().toDateString() ? time : d.toLocaleDateString([], { weekday: "short" }) + " " + time;
+  const d = new Date(ms), two = (n) => String(n).padStart(2, "0"), time = `${two(d.getHours())}:${two(d.getMinutes())}`;
+  return d.toDateString() === new Date().toDateString() ? time : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()] + " " + time;
 };
 const resets = (a) => [a.session?.resets && `5h resets ${when(a.session.resets)}`, a.weekly?.resets && `week resets ${when(a.weekly.resets)}`].filter(Boolean).join(" · ");
 
