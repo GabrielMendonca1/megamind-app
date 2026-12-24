@@ -280,6 +280,15 @@ shared `"workspace.panels"`. `sheet-pane` draws pane headers. There is no
 status row; the agent count sits in the Agents heading (with how many need
 you when agents are grouped by space), and pane headers
 show their folder's git branch.
+With `mm` 0.4+ running, that count and the list are every agent session open on
+this computer, each once: also the ones in another terminal app, tmux or the
+background, which the app has no terminal for. They sit in the same groups with
+a small `outside` or `background` mark, or under the agent that opened them;
+clients that don't report when they work (all but Pi) go in **No status**. A
+click on one shows where it runs and never resumes a copy or ends it; one that
+`mm` runs in the background and is idle can be opened in a tab from there. A
+closed session leaves within seconds; without `mm`, the list is the app's own
+terminals. `agents()` and `terminals()` don't include these sessions.
 
 On `main`, under Settings > Look, Pane gaps sets the space between split panes
 (off, 4, 8 or 12), and Sidebar button chooses whether the button folds
