@@ -6,7 +6,8 @@ import { exec, home, window, shared, setShared } from "herdr";
 import { join } from "path";
 
 export const SELF_UPDATING = "0.5.0";
-const site = "https://megamind.ogtecnologia.com.br";
+const mmReleases = "https://github.com/GabrielMendonca1/megamind/releases";
+const mmInstaller = `${mmReleases}/download/v0.6.0`; // these files never change; it installs any version
 const EVERY = 6 * 60 * 60 * 1000; // a failed attempt is retried at most every 6 h
 const versionPattern = /^v?(\d{1,9})\.(\d{1,9})\.(\d{1,9})(?:-([a-zA-Z0-9][a-zA-Z0-9.-]{0,31}))?$/;
 
@@ -14,17 +15,17 @@ const versionPattern = /^v?(\d{1,9})\.(\d{1,9})\.(\d{1,9})(?:-([a-zA-Z0-9][a-zA-
 const installMac = `set -eu
 file=$(mktemp)
 trap 'rm -f "$file"' EXIT
-/usr/bin/curl -q -fsS --proto '=https' --max-time 30 -o "$file" ${site}/install.sh
+/usr/bin/curl -q -fsS -L --proto '=https' --proto-redir '=https' --max-redirs 3 --max-time 30 -o "$file" ${mmInstaller}/install.sh
 hash=$(/usr/bin/shasum -a 256 "$file")
-[ "\${hash%% *}" = f36b19d172af4cf459aeb087e03e700cdff96cb560d1793ae6198711b08a8343 ] || exit 42
+[ "\${hash%% *}" = 6ea59b20057f5ab62d963c93ca6b96349b0e3bde125fdd4d6838c9d558f79725 ] || exit 42
 unset MM_BASE_URL MM_TEST_PUBLIC_KEY MM_NO_AUTOSTART
 MM_VERSION="$1" /bin/sh "$file"`;
 
 const installWindows = `$ErrorActionPreference = 'Stop'
 $file = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString() + '.ps1')
 try {
-  Invoke-WebRequest -UseBasicParsing -MaximumRedirection 0 -TimeoutSec 30 -Uri '${site}/install.ps1' -OutFile $file
-  if ((Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash -ne 'f5a31f521162d085809c1e530753facf78b99f8a8384bed4aab6d00ee9fe1546') { exit 42 }
+  Invoke-WebRequest -UseBasicParsing -MaximumRedirection 3 -TimeoutSec 30 -Uri '${mmInstaller}/install.ps1' -OutFile $file
+  if ((Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash -ne '6fe2e1158f82fc0ee418eb7b80aa9cc3b9fb508b3000d65f49758f81a065c19a') { exit 42 }
   $env:MM_BASE_URL = $env:MM_TEST_PUBLIC_KEY = $env:MM_NO_AUTOSTART = $null
   & $file
 } finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }`;
@@ -59,7 +60,7 @@ export async function ensureSelfUpdatingMm() {
     const current = await installed(win).catch(() => null);
     if (!current) return "missing"; // mm-onboard installs it; a foreign file is left alone
     if (older(current, SELF_UPDATING) !== true) return "self"; // it updates itself (or is a dev build)
-    const r = await exec(win ? "curl.exe" : "/usr/bin/curl", ["-q", "-fsS", "--proto", "=https", "--max-time", "12", "--max-filesize", "128", `${site}/mm/latest`], { timeout: 20000 });
+    const r = await exec(win ? "curl.exe" : "/usr/bin/curl", ["-q", "-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-redirs", "3", "--max-time", "12", "--max-filesize", "128", `${mmReleases}/latest/download/latest`], { timeout: 20000 });
     const latest = r.code === 0 ? r.stdout.trim() : "";
     if (older(latest, SELF_UPDATING) !== false) return "waiting"; // not published yet
     const done = win
