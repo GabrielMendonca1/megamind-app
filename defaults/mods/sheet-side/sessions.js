@@ -45,8 +45,8 @@ export function sessionsOf(answer) {
   for (const s of list) {
     if (!uuid.test(s?.session_id ?? "") || !["desktop", "background", "other"].includes(s.visibility)) continue;
     // Only what the list shows: last_seen changes at every heartbeat.
-    const { session_id, harness, label, cwd, origin_session_id, opened_by, visibility, terminal, activity, idle_since, host } = s;
-    seen.set(session_id, { session_id, harness, label, cwd, origin_session_id, opened_by, visibility, terminal, activity, idle_since, host });
+    const { session_id, harness, label, cwd, origin_session_id, open_command_id, opened_by, visibility, terminal, activity, idle_since, host } = s;
+    seen.set(session_id, { session_id, harness, label, cwd, origin_session_id, open_command_id, opened_by, visibility, terminal, activity, idle_since, host });
   }
   return [...seen.values()].sort((a, b) => a.session_id < b.session_id ? -1 : 1);
 }
@@ -79,10 +79,17 @@ export function placeSessions(sessions, terminals, agentTerminals) {
     else if (seats.has(s.terminal)) apart.push(s); // an agent run by the agent in that terminal
     else seats.set(s.terminal, s);
   }
-  // mm could not ask the core where a session runs: an agent terminal nobody claimed, same program
-  // and folder, is that session. Listing both would count it twice.
+  // mm could not ask the core where a session runs: listing it beside its terminal would count it
+  // twice. The terminal mm started for it carries its command; else it is an agent terminal nobody
+  // claimed, with the same program and folder.
+  const rest = apart.filter(s => {
+    const own = s.visibility === "other" && s.open_command_id
+      && terminals.find(k => k.labels?.["megamind.command"] === s.open_command_id && !seats.has(k.address));
+    if (own) seats.set(own.address, s);
+    return !own;
+  });
   const free = agentTerminals.filter(k => !seats.has(k.address));
-  return { seats, apart: apart.filter(s => {
+  return { seats, apart: rest.filter(s => {
     if (s.visibility !== "other") return true;
     const at = free.findIndex(k => k.program?.key === s.harness?.replace("-code", "") && folder(k.cwd) === folder(s.cwd));
     if (at < 0) return true;

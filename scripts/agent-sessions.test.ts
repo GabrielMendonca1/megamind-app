@@ -61,6 +61,19 @@ test("when mm could not find a session's terminal, the same agent is not counted
   expect(ids(apart)).toEqual([id(3)]);
 });
 
+test("a terminal mm started is matched by its command, whatever its program looks like", async () => {
+  const { placeSessions, sessionsOf } = await load();
+  const items = sessionsOf({ items: [
+    session(1, { open_command_id: "local-a", opened_by: "session" }),
+    session(2, { open_command_id: "local-a", opened_by: "session" }), // run by it, with its environment
+    session(3, { open_command_id: "local-b", visibility: "background" }),
+  ] });
+  const terminals = [terminal("t3", { status: null, program: { key: "cursor" }, labels: { "megamind.command": "local-a" } })];
+  const { seats, apart } = placeSessions(items, terminals, []);
+  expect(seats.get("t3").session_id).toBe(id(1));
+  expect(ids(apart)).toEqual([id(2), id(3)]);
+});
+
 test("a client that never reports its turns has no known state", async () => {
   const { sessionStatus } = await load();
   expect(["working", "done", "idle"].map(activity => sessionStatus(session(1, { activity })))).toEqual(["working", "done", "idle"]);
