@@ -25,12 +25,12 @@ function el() {
 function click(view, id) {
   actions.clear(); view.render(cx); assert.ok(actions.has(id), `missing action: ${id}`); actions.get(id)({}, cx);
 }
-let folder, remote, platform = "macos", active = "a", match = "/legacy/repo", roots = ["/existing"];
+let props = {}, folder, remote, platform = "macos", active = "a", match = "/legacy/repo", roots = ["/existing"];
 const projects = [{ id: "repo" }, { id: "other" }, { id: "mapped", folder: "/already" }];
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.mock = {
   View: class {}, InputState: { new: () => ({ on() {}, value() {return this.v;}, set_value(v) {this.v=v;} }) }, Input: { new: el },
-  div: el, svg: el, image: el, v_flex: el, h_flex: el, props: () => ({ menu: "anthropic", overlay: "test" }),
+  div: el, svg: el, image: el, v_flex: el, h_flex: el, props: () => ({ ...props, overlay: "test" }),
   shared: (k) => state[k], setShared: (k, v) => {state[k] = v;}, openOverlay: (o) => overlays.push(o), closeOverlay() {},
   run: (k, v) => runs.push([k,v]), layout: () => ({}), checking: () => false, theme: () => ({}), agents: () => [], panes: () => [],
   spaces: () => [{ id: "space", active: true, machine: remote }], pickFolder: async () => folder, notify() {},
@@ -88,21 +88,58 @@ test("signed-in user: discover once, revalidate, link only the chosen folder, pu
   assert.equal(overlays.at(-1).props.project, "other");
 });
 
-test("Claude is reachable with zero accounts; duplicate labels and remote logins are not launched", async () => {
+test("the accounts button in Projects opens Providers", async () => {
   const view = new Projects(); view.init({},cx); await finish();
+  const before = overlays.length;
   click(view, "agent-accounts");
-  assert.equal(overlays.at(-1).props.menu, "anthropic");
+  assert.deepEqual(runs.pop(), ["app.settings", {section: "providers"}]);
+  assert.equal(overlays.length, before);
+});
+
+test("the usage bar hides old data on session changes and its popup switches accounts", async () => {
   const usage = new Usage(); usage.init({},cx); await finish();
+  const accounts = [{name: "private", active: true, switchable: true, session: {used: 0}, weekly: {used: 99}}, {name: "other", switchable: true}];
+  usage.providers = [{id: "anthropic", accounts}];
+  click(usage, "usage-anthropic");
+  const popup = overlays.at(-1);
+  assert.deepEqual([popup.kind, popup.props], ["popup", {menu: "anthropic"}]); // never the names
+  props = popup.props;
+  const menu = new Usage(); menu.init({},cx); await finish();
+  menu.providers = [{id: "anthropic", accounts}];
+  const before = requests.length;
+  actions.clear(); menu.render(cx);
+  assert.ok(!actions.has("acct-private")); // already in use
+  click(menu, "acct-other"); await finish();
+  assert.match(JSON.stringify(requests.slice(before)), /usage\/switch/);
+  menu.providers = [{id: "anthropic", drift: true, accounts}];
+  actions.clear(); menu.render(cx);
+  assert.ok(!actions.has("acct-other"));
+  click(menu, "usage-manage");
+  assert.deepEqual(runs.pop(), ["app.settings", {section: "providers"}]);
+  props = {};
+  state["mm.sessionChanged"] = 1;
+  actions.clear(); usage.render(cx);
+  assert.ok(!actions.has("usage-anthropic"));
+});
+
+test("Providers: duplicate labels and remote logins are not launched", async () => {
+  const { AccountForm } = await import("../../../../defaults/frame/settings/pages/account-form.js");
+  const form = new AccountForm();
   const meta = {id: "anthropic",name: "Claude"};
-  usage.form.input.set_value("used"); usage.form.start(cx,meta,{accounts:[{name:"used"}]}); await finish();
-  assert.match(usage.form.error,/different/);
-  usage.form.input.set_value("bad;exit"); click(usage,"account-add"); await finish();
+  const start = async (value, current = () => true) => {
+    form.input.set_value(value);
+    form.start(cx, meta, {accounts:[{name:"used"}]}, () => {}, current);
+    await finish();
+  };
+  await start("used"); assert.match(form.error,/already used/);
+  await start("bad;exit");
+  await start("work", () => false);
   assert.equal(runs.length,0);
-  usage.form.input.set_value("work"); click(usage,"account-add"); await finish();
+  await start("work");
   assert.equal(runs[0][0],"tab.new");
   assert.deepEqual(runs[0][1].argv,["/home/test/.local/bin/mm","usage","login","anthropic","work"]);
   remote = "some-host"; platform = "windows";
-  usage.form.input.set_value("another"); click(usage,"account-add"); await finish();
+  await start("another");
   assert.equal(runs[1][0],"space.new"); assert.equal(runs[1][1].machine, "");
   assert.match(runs[1][1].argv[0],/mm.exe$/);
 });

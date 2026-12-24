@@ -1484,6 +1484,8 @@ fn megamind_desk_renders_the_shared_workspace(cx: &mut TestAppContext) {
             }
             if expected == "c-pessoal" {
                 assert!(tree.contains("agent-accounts") && tree.contains("project-search") && !tree.contains("mm-fold"));
+                let directory = tree.lines().find(|l| l.contains("project-directory")).unwrap();
+                assert!(directory.contains(".rounded[Number(8.0)]") && directory.contains(".overflow_hidden"), "{directory}");
             }
         }
     }
@@ -1497,7 +1499,7 @@ fn megamind_offline_catalog_and_share_popup(cx: &mut TestAppContext) {
         ("mods/mm-projects", json!({}), Some("this.companies = [{slug:'team'}]; this.projects = {}; this.error = 'Offline';"), "Try again"),
         ("mods/mm-space", json!({}), Some("this.hub.companies = [{slug:'team',name:'Team',me:'me',asks:[],convs:[],people:[{id:'u',handle:'ana',name:'Ana'}]}];"), "@ana"),
         ("mods/mm-space", json!({"share":"s1"}), None, "Could not share"),
-        ("mods/mm-usage", json!({"menu":"anthropic"}), None, "Claude accounts"),
+        ("mods/mm-usage", json!({"menu":"anthropic"}), None, "usage-manage"),
     ] {
         let mut values = fixture(true, props, updates("current", "current"));
         values.insert("checking".into(), json!(true));
@@ -1533,12 +1535,13 @@ fn settings_megamind_components_share_one_check(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn settings_providers_are_read_only(cx: &mut TestAppContext) {
+fn settings_providers_show_profile_and_usage(cx: &mut TestAppContext) {
     cx.update(herdr_shell::init);
     let staged = Staged::new();
     for (setup, expected) in [
         ("this.providerList = {session:null,groups:[]};", "No accounts linked yet."),
-        ("this.providerList = {session:null,groups:[{id:'custom',accounts:[{name:'work',default:true},{name:'other'}]}]};", "Profile default"),
+        ("this.providerList = {session:null,at:1,groups:[{id:'anthropic',usage:{},accounts:[{name:'Work',data:{active:false,switchable:true,session:{used:62,resets:123456789},weekly:{used:0}}}]}]};", "62% used"),
+        ("this.providerList = {session:null,groups:[{id:'custom',accounts:[{name:'work',default:true},{name:'other'}]}]};", "In use"),
     ] {
         let mut values = fixture(true, json!({"section":"providers"}), updates("current", "current"));
         values.insert("checking".into(), json!(true));

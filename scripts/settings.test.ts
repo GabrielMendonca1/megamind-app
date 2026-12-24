@@ -102,11 +102,14 @@ mock.module("gpui-base", () => ({
 }));
 let chosenLayout: any;
 let deskMode: string | undefined;
+let library: any[] = [];
+let layoutReads = 0, themeReads = 0;
 let pickedTheme: { path: string; contents: string; destination?: string } | undefined;
 afterEach(() => { pickedTheme = undefined; });
 mock.module("herdr", () => ({
+  spaces: () => [],
   pickFiles: async () => pickedTheme ? [pickedTheme.path] : null,
-  theme: () => ({ background: "#17191d", foreground: "#eeeeef", border: "#ffffff18", blocked: "#f0705f" }), themes: () => [], fonts: () => [], settings: () => ({ zoom: 1 }),
+  theme: () => ({ background: "#17191d", foreground: "#eeeeef", border: "#ffffff18", blocked: "#f0705f" }), themes: () => { themeReads++; return library; }, fonts: () => [], settings: () => ({ zoom: 1, theme_dark: "graphite", theme_light: "paper" }),
   telemetry: () => ({}), playSound: () => {}, props: () => ({ overlay: "settings" }),
   closeOverlay: (id: string) => overlayChanges.push(["close", id]),
   openOverlay: (spec: unknown) => overlayChanges.push(["open", spec]),
@@ -120,7 +123,7 @@ mock.module("herdr", () => ({
     return wslList;
   },
   layout: () => otherLayouts[shown.name] ?? shown,
-  layouts: () => ["example", ...Object.keys(otherLayouts)],
+  layouts: () => { layoutReads++; return ["example", ...Object.keys(otherLayouts)]; },
   run: (cmd: string, args: { name: string }) => {
     if (updateHost) return updateHost.run(cmd);
     commands.push(cmd);
@@ -203,6 +206,32 @@ for (const name of ["megamind-light", "mm-dune", "mm-lilac", "mm-sakura", "megam
     expect(contrastRatio(c.accent, c.accent_foreground)).toBeGreaterThanOrEqual(4.5);
   });
 }
+
+test("theme shortlist keeps the active and newly imported choices; library expands per appearance", () => {
+  record = true;
+  library = ["graphite", "mm-carbon", "megamind-dark", "ink", "mine", "paper", "mm-dune", "other-light"]
+    .map((name, i) => ({ name, light: i >= 5, colors: {} }));
+  try {
+    const view = new Settings();
+    view.person = {};
+    view.initLook();
+    view.importedTheme = "mine";
+    const render = () => view.look({}, { spawn() {}, notify() {} });
+    layoutReads = themeReads = 0;
+    let page = render();
+    expect([layoutReads, themeReads]).toEqual([1, 1]);
+    for (const name of ["graphite", "mm-carbon", "megamind-dark", "mine"]) expect(control(page, `st-t-${name}`)).toBeDefined();
+    expect(control(page, "st-t-ink")).toBeUndefined();
+    control(page, "st-themes-dark")!.click!({}, { notify() {} });
+    page = render();
+    expect(control(page, "st-t-ink")).toBeDefined();
+    expect(control(page, "st-t-paper")).toBeDefined();
+    expect(control(page, "st-t-other-light")).toBeUndefined();
+    control(page, "st-themes-dark")!.click!({}, { notify() {} });
+    page = render();
+    expect(control(page, "st-t-ink")).toBeUndefined();
+  } finally { library = []; record = false; }
+});
 
 test("Import JSON creates a theme without changing the layout or replacing an existing file", async () => {
   resetDisk(null);
@@ -936,7 +965,7 @@ test("invalid feeds, custom agents and unchanged binaries cannot report successf
   expect(view.components.mm.status).toContain("not confirmed");
 });
 
-test("Providers lists Agent labels only via local mm and never switches or persists accounts", async () => {
+test("Providers on older mm only lists Agent labels and never switches or persists accounts", async () => {
   const realFetch = globalThis.fetch;
   const calls: any[] = [];
   let session = 1;
@@ -969,7 +998,7 @@ test("Providers lists Agent labels only via local mm and never switches or persi
   try {
     await refresh();
     expect(text()).toContain("custom");
-    expect(text()).toContain("Work Profile default Personal");
+    expect(text()).toContain("Work In use Personal");
     expect(text()).not.toContain("test-token");
     expect(calls).toEqual([["http://127.0.0.1:9999/v1/status", "GET", undefined], ["http://127.0.0.1:9999/v1/agent/providers", "GET", "a"]]);
     session++;
@@ -989,5 +1018,170 @@ test("Providers lists Agent labels only via local mm and never switches or persi
     expect(text()).toContain("Sign in to Megamind");
     expect(calls.slice(-2).every(([url]) => url.endsWith("/status"))).toBeTrue();
     expect(disk.writes).toBe(0);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("Providers matches quotas by exact provider and login; switching is explicit, account-bound and rechecked", async () => {
+  const realFetch = globalThis.fetch;
+  const writes: any[] = [];
+  let tick: any, cancelled = false, quotaChecks = 0;
+  const view = new Settings();
+  const tree = () => view.providers({});
+  const text = () => [...renderedItems(tree())].filter(x => typeof x === "string").join(" ");
+  let session = 1, active = "Work", drift = false, usageStatus = 200, mismatch = false, unsaved = false;
+  const jobs: Promise<void>[] = [];
+  const cx = { notify() {}, spawn: (run: any) => jobs.push(run(cx)),
+    timer: { every(_ms: number, fn: any) { tick = fn; return { cancel() { cancelled = true; } }; } } };
+  const finish = async () => { while (jobs.length) await jobs.shift(); };
+  const refresh = () => { view.refreshProviders(cx); return finish(); };
+  record = true;
+  updateHost = {
+    home: () => "/test", window: () => ({ platform: "macos", visible: true }),
+    shared: (key: string) => key === "mm.catalog" ? { account: "a" } : session,
+    exec: async () => ({ code: 1, stdout: "" }),
+    readTextFile: () => JSON.stringify({ url: "http://127.0.0.1:9999", token: "fake" }),
+  };
+  globalThis.fetch = (async (url: string, options: any) => {
+    if (url.endsWith("/status")) return Response.json({ account: { id: "a" }, signed_in: true, features: ["agent_providers_v1", "usage_v1"] });
+    expect(options.headers["Megamind-Account"]).toBe("a");
+    if (url.endsWith("/switch")) {
+      const body = JSON.parse(options.body);
+      writes.push([options.method, body]);
+      active = body.name;
+      return new Response(null, { status: 204 });
+    }
+    if (url.endsWith("/providers")) return Response.json({ providers: [
+      { id: "google", accounts: [{ name: "Work", default: false }] },
+      { id: "anthropic", accounts: unsaved ? [{name: "", default: false}] : ["Work", "work"].map(name => ({ name, default: !drift && name === active })) },
+    ] });
+    quotaChecks++;
+    if (usageStatus !== 200) return new Response(null, { status: usageStatus });
+    const fallback = { name: "Current login", active: true, switchable: false, weekly: { used: 92 } };
+    return Response.json({ providers: [
+      { id: "openai-codex", drift: false, unsaved: false, accounts: [fallback] },
+      { id: "anthropic", drift, unsaved, accounts: unsaved ? [fallback] : [
+        { name: mismatch ? "Other" : "work", active: active === "work", switchable: true, error: "expired" },
+        { name: "Work", active: active === "Work", switchable: true, session: {used: 0}, weekly: {used: 67, resets: 1810032574000} },
+      ] },
+    ] });
+  }) as typeof fetch;
+  try {
+    await refresh();
+    expect(text()).toContain("Work In use Session 0% used Weekly 67% used Resets");
+    expect(text()).toContain("work Use Sign-in renews on the next use");
+    expect(text()).not.toContain("92%"); // Codex CLI fallback isn't an Agent account.
+    expect(control(tree(), "st-add-openai-codex")).toBeDefined();
+    expect(writes).toHaveLength(0);
+    control(tree(), "st-switch-anthropic-1")!.click!({}, cx);
+    await finish();
+    expect(writes).toEqual([["POST", {provider: "anthropic", name: "work"}]]);
+    expect(text()).toContain("work In use");
+    view.watchProviders(cx);
+    tick(cx); await finish();
+    expect(quotaChecks).toBe(2); // Unchanged local inventory doesn't contact providers again.
+    active = "Work";
+    tick(cx); await finish();
+    expect(quotaChecks).toBe(3);
+    expect(text()).toContain("Work In use");
+    const old = control(tree(), "st-switch-anthropic-1")!;
+    session++;
+    old.click!({}, cx); await finish();
+    expect(writes).toHaveLength(1);
+    expect(text()).not.toContain("Work");
+    drift = true; await refresh();
+    expect(text()).toContain("differs");
+    expect(text()).not.toContain(" Use ");
+    drift = false; mismatch = true; await refresh();
+    expect(text()).not.toContain("67%");
+    expect(text()).not.toContain(" Use ");
+    unsaved = true; await refresh();
+    expect(text()).toContain("Current login In use Weekly 92% used");
+    expect(text()).toContain("Name login");
+    usageStatus = 503; await refresh();
+    expect(text()).toContain("Current login");
+    expect(text()).toContain("Usage unavailable");
+    usageStatus = 409; await refresh();
+    expect(text()).not.toContain("Current login");
+    expect(text()).toContain("Account changed");
+    view.leaveProviders();
+    expect(cancelled).toBeTrue();
+    expect(view.providerList).toBeNull();
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("reset times are short and say how long is left", async () => {
+  const { resetsAt } = await import("../defaults/frame/settings/pages/providers.js");
+  const now = new Date(2026, 11, 24, 12, 16, 34).getTime(), at = (min: number) => resetsAt(now + min * 60000, now);
+  expect([at(-5), at(42), at(120), at(135), at(3 * 1440)]).toEqual(["Resets in 1 min", "Resets in 42 min", "Resets in 2 h", "Resets in 2 h 15 min", "Resets Sunday 12:16"]);
+});
+
+test("Providers renames and removes accounts through mm, says what a removal does and shows refusals", async () => {
+  const realFetch = globalThis.fetch;
+  const writes: any[] = [];
+  let refuse: string | null = null;
+  let google = [{ name: "", default: false }];
+  let claude = [{ name: "one", default: true }, { name: "two", default: false }];
+  const view = new Settings();
+  const tree = () => view.providers({});
+  const text = () => [...renderedItems(tree())].filter(x => typeof x === "string").join(" ");
+  const jobs: Promise<void>[] = [];
+  const cx = { notify() {}, spawn: (run: any) => jobs.push(run(cx)) };
+  const finish = async () => { while (jobs.length) await jobs.shift(); };
+  const press = async (id: string) => { control(tree(), id)!.click!({}, cx); await finish(); };
+  record = true;
+  updateHost = {
+    home: () => "/test", window: () => ({ platform: "macos", visible: true }),
+    shared: (key: string) => key === "mm.catalog" ? { account: "a" } : 1,
+    exec: async () => ({ code: 1, stdout: "" }),
+    readTextFile: () => JSON.stringify({ url: "http://127.0.0.1:9999", token: "fake" }),
+  };
+  globalThis.fetch = (async (url: string, options: any) => {
+    if (url.endsWith("/status")) return Response.json({ account: { id: "a" }, signed_in: true, features: ["agent_providers_v1", "agent_accounts_v1"] });
+    expect(options.headers["Megamind-Account"]).toBe("a");
+    if (url.endsWith("/agent/accounts")) {
+      const body = JSON.parse(options.body);
+      writes.push(body);
+      if (refuse) return Response.json({ error: refuse, message: "secret detail" }, { status: 409 });
+      if (body.action === "use") claude = claude.map(a => ({ ...a, default: a.name === body.name }));
+      if (body.action === "remove") { claude = claude.filter(a => a.name !== body.name); if (!body.name) google = []; }
+      if (body.action === "rename") claude = claude.map(a => a.name === body.name ? { ...a, name: body.to } : a);
+      return new Response(null, { status: 204 });
+    }
+    return Response.json({ providers: [{ id: "google", accounts: google }, { id: "anthropic", accounts: claude }].filter(p => p.accounts.length) });
+  }) as typeof fetch;
+  try {
+    view.refreshProviders(cx); await finish();
+    expect(text().indexOf("Claude")).toBeLessThan(text().indexOf("Google"));
+    await press("st-rename-anthropic-0");
+    view.providerList.edit.input = { value: () => "two" };
+    await press("st-account-save");
+    expect(text()).toContain("already used");
+    expect(writes).toHaveLength(0);
+    view.providerList.edit.input = { value: () => "work" };
+    await press("st-account-save");
+    expect(writes).toEqual([{ action: "rename", provider: "anthropic", name: "one", to: "work" }]);
+    expect(text()).toContain("work In use");
+    // The one in use, with another: switches first. Cancel changes nothing.
+    await press("st-remove-anthropic-0");
+    expect(text()).toContain("Agent switches to two, then forgets this login.");
+    await press("st-account-cancel");
+    expect(writes).toHaveLength(1);
+    await press("st-remove-anthropic-0");
+    await press("st-account-remove");
+    expect(writes.slice(1)).toEqual([{ action: "use", provider: "anthropic", name: "two" }, { action: "remove", provider: "anthropic", name: "work" }]);
+    // The last one: says Agent signs out. A refusal stays on the row, in words of ours.
+    await press("st-remove-anthropic-0");
+    expect(text()).toContain("Agent signs out of Claude on this computer. Claude Code stays signed in.");
+    refuse = "not_confirmed";
+    await press("st-account-remove");
+    expect(text()).toContain("Update Agent");
+    expect(text()).not.toContain("secret detail");
+    expect(claude).toHaveLength(1);
+    refuse = null;
+    await press("st-account-cancel");
+    await press("st-remove-google-0");
+    await press("st-account-remove");
+    expect(writes.at(-1)).toEqual({ action: "remove", provider: "google", name: "" });
+    expect(text()).not.toContain("Google");
   } finally { globalThis.fetch = realFetch; }
 });

@@ -517,8 +517,8 @@ export class SpaceList {
       .gap(5)
       .justify_end()
       .items_center()
-      .text_size(11.5)
-      .text_color(t.dim)
+      .text_size(10.5)
+      .text_color(t.muted)
       .when(Boolean(where), (el) => el.child(div().min_w(0).max_w(110).truncate().tooltip(where).child(where)))
       .when(g.ahead > 0, (el) => el.child(div().flex_none().child(`\u2191${g.ahead}`)))
       .when(g.behind > 0, (el) => el.child(div().flex_none().child(`\u2193${g.behind}`)));
@@ -534,16 +534,17 @@ export class SpaceList {
   row({ w, i, g, tree }, t, fill, fromIndex, sp) {
     const on = w.active;
     const emoji = EMOJI.exec(w.name)?.[0];
+    const people = shared("space.people")?.[w.id] ?? [];
+    const idle = this.idle(w.id);
+    const details = people.length > 0 || !!idle;
     const row = v_flex()
       .relative()
       .id(`space-${w.id}`)
       .px(8)
-      .h(tree ? 28 : 30)
+      .h(details ? 27 : tree ? 28 : 32)
       .flex_none()
+      .cursor_pointer()
       .justify_center()
-      .rounded(7)
-      .when(on, (el) => el.bg(t.selected))
-      .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
       .when(this.pressed === w.id && this.over !== w.id, (el) => el.opacity(0.5))
       .when(this.pressed !== null && this.over === w.id && this.pressed !== w.id, (el) => el.child(
         div().absolute().left(0).right(0).h(2).bg(t.accent)
@@ -581,13 +582,16 @@ export class SpaceList {
           .items_center()
           .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
           .when(!tree, el => el.child(this.spaceMark(w.name, fill)))
-          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
-          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
+          .child(div().flex_initial().min_w(SIDE_MIN).truncate().tooltip(w.name).text_color(t.foreground)
+            .when(on, el => el.font_semibold()).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
+          .when(!details && !!g, el => el.child(this.gitTail(g, tree, w.name, t))),
       );
-    const people = shared("space.people")?.[w.id] ?? [];
-    const idle = this.idle(w.id);
-    if (!people.length && !idle) return row;
-    return v_flex().flex_none().child(row).when(people.length > 0, el => el.child(this.people(people, t, w.id, idle)))
+    return v_flex().id(`space-group-${w.id}`).flex_none().rounded(8).my(1)
+      .when(on, el => el.bg(t.selected)).when(!on, el => el.hover(s => s.bg(t.hover)))
+      .child(row)
+      .when(details, el => el.child(h_flex().pl(tree ? 52 : 32).pr(8).pb(6).gap(6).items_center().flex_wrap()
+        .child(this.people(people, t, w.id, idle))
+        .when(!!g, line => line.child(this.gitTail(g, tree, w.name, t)))))
       .when(!!idle && this.removing === "archive-" + w.id, el => el.child(this.ask(t, "archive-" + w.id,
         "Stop sharing? Teammates lose it and its conversation. It stays here as Only me.", "Stop sharing", idle)));
   }
@@ -655,18 +659,21 @@ export class SpaceList {
       .when(!deleting && this.removing === key, el => el.child(this.ask(t, key, "Delete it from the server for everyone? Its conversation goes too.", "Delete", { team, s })));
   }
 
+  face(id, person, t) {
+    return div().id(id).when(!!person.name, el => el.tooltip(person.name)).size(18).flex_none().rounded_full()
+      .flex().items_center().justify_center().bg(person.color ?? t.raised).text_size(8.5).font_semibold()
+      .text_color(person.fg ?? t.foreground).child(person.initials ?? "?");
+  }
+
   // Megamind: who is in the space, one line of initials under it (wraps when full),
   // from shared "space.people" (FORK.md).
   // The "+" at the end shares the space with the company, through mm-space.
   people(list, t, id, idle) {
-    return h_flex().flex_none().pl(15).pb(2).items_start()
-      .child(div().w(9).h(9).flex_none().border_l(1).border_b(1).rounded_bl(5).border_color(t.border))
-      .child(h_flex().flex_1().min_w(0).flex_wrap().gap(3).pl(4).children(list.slice(0, 9).map((p, i) =>
-        div().id(`person-${id}-${i}`).when(Boolean(p.name), (el) => el.tooltip(p.name)).size(16).rounded_full().flex().items_center().justify_center()
-          .bg(p.color ?? t.raised).text_size(8).font_semibold().text_color(p.fg ?? t.foreground).child(p.initials ?? "?")))
+    return h_flex().min_w(0).flex_wrap().items_center().gap(4)
+        .children(list.slice(0, 9).map((p, i) => this.face(`person-${id}-${i}`, p, t)))
         .when(list.length > 9, (el) => el.child(div().h(16).px(2).flex().items_center().text_size(10.5).text_color(t.dim).child(`+${list.length - 9}`)))
-        .child(div().id(`share-${id}`).size(22).role("button").accessibility_label("Share space").rounded_full().flex().items_center().justify_center().cursor_pointer()
-          .border(1).border_dashed().border_color(t.border).text_size(11).text_color(t.muted).tooltip("Share with the team")
+        .child(div().id(`share-${id}`).size(18).role("button").accessibility_label("Share space").rounded_full().flex().items_center().justify_center().cursor_pointer()
+          .bg(t.raised).border(1).border_color(t.border).text_size(11).text_color(t.muted).tooltip("Share with the team")
           .hover((s) => s.text_color(t.foreground).border_color(t.muted))
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
           .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "mm-space", kind: "popup", width: 340, height: 178, props: { share: id } }); })
@@ -676,7 +683,7 @@ export class SpaceList {
           .hover(s => s.bg(t.raised).text_color(t.foreground))
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
           .on_click((_e, cx) => { cx.stop_propagation(); this.removing = this.removing === "archive-" + id ? null : "archive-" + id; cx.notify(); })
-          .child(this.removingNow(idle.team, idle.s) ? "Archiving…" : `Unused ${idle.s.idleDays}d · Archive`))));
+          .child(this.removingNow(idle.team, idle.s) ? "Archiving…" : `Unused ${idle.s.idleDays}d · Archive`)));
   }
 
   team() {
@@ -700,7 +707,9 @@ export class SpaceList {
       const company = c.name || c.slug;
       if (section !== c.slug) {
         section = c.slug;
-        rows.push(div().flex_none().px(8).py(4).text_size(11).text_color(t.muted).truncate().child(company));
+        rows.push(h_flex().flex_none().px(8).pt(8).pb(5).gap(8).items_center()
+          .child(div().min_w(0).truncate().text_size(11).font_semibold().text_color(t.muted).child(company))
+          .child(div().h(1).flex_1().bg(t.border)));
       }
       const target = { account: team.account, session: team.session, slug: s.slug, user: s.user, id: s.id, project: s.project };
       const key = `team-${s.slug}-${s.id}`, action = s.joined ? "Open" : "Join";
@@ -711,8 +720,8 @@ export class SpaceList {
       const hint = `${company} / ${s.project} · ${s.branch} — ${s.name}${alias}${activity}`;
       const color = (sp && colors[sp.id]) || PALETTE[[...key].reduce((n, ch) => n + ch.charCodeAt(0), 0) % PALETTE.length][0];
       const emoji = EMOJI.exec(s.name)?.[0];
-      rows.push(v_flex().id(key).role("button").accessibility_label(action + ": " + hint).tooltip(hint)
-        .flex_none().px(8).py(5).gap(3).rounded(7).cursor_pointer()
+      rows.push(v_flex().id(key).role("button").accessibility_label(action + ": " + hint)
+        .flex_none().px(8).py(6).my(1).gap(4).rounded(8).cursor_pointer()
         .when(sp?.active, el => el.bg(t.selected)).when(!sp?.active, el => el.hover(s => s.bg(t.hover)))
         .on_click(() => {
           const live = this.team();
@@ -723,15 +732,14 @@ export class SpaceList {
             props: { team: target } });
         })
         .child(h_flex().gap(9).items_center().child(this.spaceMark(s.name, markFill(t, color)))
-          .child(div().flex_1().min_w(0).truncate().text_color(sp?.active ? t.foreground : t.muted).child(emoji ? s.name.slice(emoji.length).trimStart() : s.name))
-          .when(!s.joined, el => el.child(div().text_size(11).text_color(t.foreground).child("Join"))))
+          .child(div().flex_1().min_w(0).truncate().tooltip(hint).text_color(t.foreground).font_medium().child(emoji ? s.name.slice(emoji.length).trimStart() : s.name))
+          .when(!s.joined, el => el.child(div().flex_none().px(8).py(2).rounded(6).bg(t.accent).text_size(11).font_medium().text_color(t.accent_foreground).child("Join"))))
         .child(h_flex().pl(24).gap(4).items_center().text_size(11).text_color(t.muted)
-          .children(s.faces.slice(0, 3).map((p, i) => div().id(`${key}-${i}`).tooltip(p.name).size(16).flex_none()
-            .rounded_full().flex().items_center().justify_center().text_size(8).font_semibold().bg(p.color).text_color(p.fg).child(p.initials)))
+          .children(s.faces.slice(0, 3).map((p, i) => this.face(`${key}-${i}`, p, t)))
           .when(s.faces.length > 3, el => el.child(`+${s.faces.length - 3}`))
           .child(div().flex_1().min_w(0).truncate().child(`${s.project} · ${s.branch}`))
           .when(s.work, el => el.child(h_flex().id(`work-${key}`).role("button").accessibility_label("Space activity")
-            .tooltip("Agents, shared goals and open tasks").px(5).h(20).gap(4).items_center().cursor_pointer().hover(h => h.bg(t.raised))
+            .tooltip("Agents, shared goals and open tasks").rounded(5).bg(t.hover).px(6).h(20).gap(4).items_center().cursor_pointer().hover(h => h.bg(t.raised))
             .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => {
               cx.stop_propagation();
               openOverlay({ mod: "mm-space", kind: "dialog", width: 480, height: 430, props: { work: target } });

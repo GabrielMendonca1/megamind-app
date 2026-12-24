@@ -62,12 +62,13 @@ export default class Settings extends View {
     if (previous !== section) {
       if (previous === "machines") this.leaveHerd();
       if (previous === "updates") this.stopUpdateCheck();
-      if (previous === "providers") this.providerList = null;
+      if (previous === "providers") this.leaveProviders();
       this.section = section;
       this.rootScroll?.release();
       this.rootScroll = ScrollHandle.new();
       if (section === "updates") this.checkComponents(cx);
       if (section === "machines") this.enterHerd(cx);
+      if (section === "providers") this.watchProviders(cx);
     }
     if (section === "providers") this.refreshProviders(cx);
     this.focus(cx);
@@ -92,7 +93,13 @@ export default class Settings extends View {
 
   dismiss(cx) {
     if (this.picking) this.picking = null;
-    else if (!this.cancelHerdEdit()) {
+    else if (this.providerList?.form) {
+      if (this.providerList.form.busy) return;
+      this.providerList.form = this.providerList.editing = null;
+    } else if (this.providerList?.edit) {
+      if (this.providerList.edit.busy) return;
+      this.providerList.edit = null;
+    } else if (!this.cancelHerdEdit()) {
       if (this.stack.length) this.popPage(cx);
       else this.closeWindow();
       return;

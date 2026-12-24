@@ -18,6 +18,10 @@ const APPEARANCES = [
 const DEFAULT_FONT = "JetBrains Mono";
 const DEFAULT_UI_FONT = "Geist";
 
+// Keep the installed library intact (including personal themes and old defaults).
+const featured = new Set(["mm-carbon", "megamind-dark", "mm-aurora", "mm-iris",
+  "mm-dune", "megamind-light", "mm-lilac", "mm-sakura"]);
+
 export const lookPage = {
   initLook() {
     this.deskColor = InputState.new({ placeholder: "#RRGGBB" });
@@ -110,12 +114,12 @@ export const lookPage = {
       });
   },
 
-  layoutPicker(t, cx) {
+  layoutPicker(t, cx, available = layouts()) {
     const current = shared("layout") ?? "main";
     // Shipped looks in the welcome's order, then the person's own; new files show up by themselves.
     const shipped = Object.keys(LOOKS);
     const rank = (n) => (shipped.includes(n) ? shipped.indexOf(n) : shipped.length);
-    const names = [...layouts()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+    const names = [...available].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
     const details = names.includes(current) ? names : [...names, current];
     if (details.join("\n") !== this.previewsOf) this.loadPreviews(details, cx);
     const others = names.filter((name) => name !== current);
@@ -316,6 +320,7 @@ export const lookPage = {
         if (!path) return;
         const file = themeFile(path, await readTextFile(path), [...layouts(), ...themes().map(t => t.name)]);
         await writeTextFile(`${appHome()}/themes/${file.name}.json`, file.text, null);
+        this.importedTheme = file.name;
         this.importNote = `Imported ${file.name}. Select it above to use it.`;
       } catch (e) {
         this.importNote = String(e?.message ?? e);
@@ -326,18 +331,14 @@ export const lookPage = {
     });
   },
 
-  themePicker(t, light) {
-    const s = settings();
-    const current = light ? s.theme_light : s.theme_dark;
-    return h_flex()
-      .max_w_full()
-      .flex_wrap()
-      .gap(6)
-      .children(
-        // A theme named like a layout (themes/win98.json) is that layout's own.
-        themes()
-          .filter((x) => Boolean(x.light) === light && (x.name === shared("layout") || !layouts().includes(x.name)))
-          .map(({ name, colors: c }) => {
+  themePicker(t, light, current, library) {
+    const key = light ? "light" : "dark";
+    const all = library.filter(x => Boolean(x.light) === light);
+    const picks = all.filter(x => featured.has(x.name) || x.name === current || x.name === this.importedTheme);
+    const expanded = this.allThemes?.[key];
+    return v_flex().max_w_full().gap(6)
+      .child(h_flex().max_w_full().flex_wrap().gap(6)
+        .children((expanded || !picks.length ? all : picks).map(({ name, colors: c }) => {
           const on = name === current;
           const label = name.replace(/[-_]+/g, " ").replace(/(^|\s)\p{L}/gu, (initial) => initial.toUpperCase()).replace(/^Mm /, "MM ");
           const dot = (color) => div().w(6).h(6).rounded(3).bg(color);
@@ -347,7 +348,7 @@ export const lookPage = {
             .accessibility_label(label)
             .aria_selected(on)
             .tooltip(label)
-            .w(name.startsWith("mm-") || name.startsWith("megamind-") ? 114 : 90)
+            .w(114)
             .on_click((_e, cx) => {
               run("app.theme", { name });
               cx.notify();
@@ -369,8 +370,12 @@ export const lookPage = {
             .child(
               div().w_full().truncate().text_center().text_size(11).text_color(on ? t.foreground : t.muted).child(label),
             );
-        }),
-      );
+        })))
+      .when(picks.length > 0 && all.length > picks.length, el => el.child(
+        this.button(t, `st-themes-${key}`, expanded ? "Show fewer" : `Show all (${all.length})`, (_e, cx) => {
+          this.allThemes = { ...this.allThemes, [key]: !expanded };
+          cx.notify();
+        }).self_start()));
   },
 
   // The font in use, written in itself; a click opens the list.
@@ -459,6 +464,11 @@ export const lookPage = {
 
   look(t, cx) {
     const s = settings();
+    // Both host calls scan disk. Share one snapshot per render, even when
+    // expanding the whole library. Layout-specific themes stay with their layout.
+    const available = layouts();
+    const active = shared("layout");
+    const library = themes().filter(x => x.name === active || !available.includes(x.name));
     const p = this.person;
     const override = "This layout overrides your saved value.";
     // Numbers come back from the host as 32-bit floats: 1.1 reads as 1.100000023841858.
@@ -521,13 +531,13 @@ export const lookPage = {
     return v_flex()
       .w_full()
       .gap(20)
-      .child(this.layoutPicker(t, cx))
+      .child(this.layoutPicker(t, cx, available))
       .child(this.group(t, "Appearance", [
         this.row(t, "Color mode", "Applies across layouts.", this.appearancePicker(t), "appearance"),
       ]))
       .child(this.group(t, "Theme", [
-        this.row(t, "Dark", null, this.themePicker(t, false)),
-        this.row(t, "Light", null, this.themePicker(t, true)),
+        this.row(t, "Dark", null, this.themePicker(t, false, s.theme_dark, library)),
+        this.row(t, "Light", null, this.themePicker(t, true, s.theme_light, library)),
         this.row(t, "Custom theme", this.importNote ?? "Add your own or a downloaded theme file.",
           h_flex().gap(6).flex_wrap()
             .child(this.button(t, "st-theme-copy", "Copy template", (_e, cx) => {
