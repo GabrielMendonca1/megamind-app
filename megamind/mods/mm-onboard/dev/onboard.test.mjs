@@ -318,3 +318,55 @@ test("two quick clicks start only one browser login", async () => {
   await d.cx.settle();
   assert.equal(mm.count("POST /v1/account/login"), 1);
 });
+
+test("a fresh mm knows no server: the person types the address of theirs", async () => {
+  delete mm.status.site;
+  const d = await open();
+  await d.click("mm-login");
+  assert.match(d.text(), /Digite o endereço/);
+  await d.tick();
+  assert.match(d.text(), /Digite o endereço/); // the look every 2 s keeps it
+  assert.equal(mm.count("POST /v1/account/login"), 0);
+  d.v.address.set_value("megamind.acme.com");
+  await d.click("mm-login");
+  assert.deepEqual(mm.login, { open_browser: true, site: "https://megamind.acme.com" });
+  assert.match(d.text(), /Termine a entrada no navegador/);
+});
+
+test("signed in, another server is added next to the first; each team opens at its own", async () => {
+  mm.signIn();
+  mm.status.servers = [{ site: "https://site.test" }, { site: "https://beta.test" }];
+  mm.companies = [team("acme", { origin: "https://site.test" }), team("beta", { origin: "https://beta.test", sync_error: "403" })];
+  const d = await open();
+  await d.click("site-beta");
+  assert.deepEqual(d.cx.opened, ["https://beta.test/companies/beta"]);
+  await d.click("mm-server");
+  d.v.address.set_value("https://gamma.test/app");
+  await d.click("mm-add");
+  assert.deepEqual(mm.login, { open_browser: true, site: "https://gamma.test" });
+  await d.tick();
+  assert.match(d.text(), /Your teams/);
+  assert.match(d.text(), /Aguardando o navegador/);
+});
+
+test("signing in again names no server: mm knows where", async () => {
+  const d = await open();
+  await d.click("mm-login");
+  assert.deepEqual(mm.login, { open_browser: true });
+});
+
+test("an mm that knows one server offers no other", async () => {
+  mm.signIn();
+  mm.companies = [team("acme")];
+  assert.ok(!(await open()).has("mm-server"));
+});
+
+test("with every team connected, the servers are one step back from the projects", async () => {
+  mm.signIn();
+  mm.status.servers = [{ site: "https://site.test" }];
+  mm.companies = [team("acme", { origin: "https://site.test", enrolled: true, stream: "sse" })];
+  const d = await open();
+  await d.click("setup-teams");
+  await d.click("mm-server");
+  assert.ok(d.has("mm-add"));
+});

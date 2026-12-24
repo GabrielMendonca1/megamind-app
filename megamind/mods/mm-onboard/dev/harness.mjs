@@ -42,7 +42,7 @@ export function fakeMM() {
       const r = mm.sync?.() ?? { code: 200 };
       return r.code === 200 ? json(200, mm.companies) : json(r.code, r.body ?? { error: "sync_failed", message: "a: failed" });
     }
-    if (method === "POST" && path === "/v1/account/login") { mm.status.login = { state: "pending" }; return json(202, { authorize_url: "https://site.test/authorize?x" }); }
+    if (method === "POST" && path === "/v1/account/login") { mm.login = JSON.parse(init.body); mm.status.login = { state: "pending" }; return json(202, { authorize_url: "https://site.test/authorize?x" }); }
     if (path === "/v1/local/sessions") return json(200, { items: [] });
     let m = /^\/v1\/companies\/([^/]+)\/projects$/.exec(path);
     if (m) return json(200, mm.projects[m[1]] ?? []);

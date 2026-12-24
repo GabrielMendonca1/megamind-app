@@ -7,6 +7,20 @@ export const SITE = "https://megamind.ogtecnologia.com.br";
 // Site pages a person may need. The browser has to be signed in as the account mm uses.
 export const PAGES = { home: "/app#convites", download: "/baixar", team: (slug) => "/companies/" + encodeURIComponent(slug) };
 
+// The pages of a team are on its own server. mm says which servers it is signed in to; an older mm
+// knows one site, which has the pages of every team.
+export function teamUrl(status, team) {
+  const own = status?.servers?.some((s) => s.site === team.origin);
+  return siteUrl(own ? { site: team.origin } : status, PAGES.team(team.slug));
+}
+
+// The server address a person typed, as an origin, or null: "megamind.acme.com" is enough.
+export function serverAddress(text) {
+  const s = String(text ?? "").trim();
+  const url = siteUrl({ site: /^https?:\/\//i.test(s) ? s : "https://" + s }, "");
+  return s && !/\s/.test(s) && (url !== SITE + "/" || s.includes(new URL(SITE).host)) ? new URL(url).origin : null;
+}
+
 // mm's own site (status.site) when it is a plain https origin (http only on this computer, for
 // development), else the release default. Paths never carry codes, tokens or emails.
 export function siteUrl(status, path = "/") {
@@ -55,7 +69,7 @@ export function teamState(c) {
   const display = state === "ready" && !live
     ? { label: "Registered", tone: "working", detail: "This computer is registered. Live updates are not confirmed yet." }
     : TEAM[state];
-  return { live, slug: c?.slug ?? "", name: c?.name || c?.slug || "Team", role: c?.role ?? "", state, usable: state === "ready",
+  return { live, slug: c?.slug ?? "", origin: c?.origin ?? "", name: c?.name || c?.slug || "Team", role: c?.role ?? "", state, usable: state === "ready",
     error: state === "ready" ? "" : error, ...display };
 }
 

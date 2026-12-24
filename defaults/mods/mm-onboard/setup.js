@@ -123,12 +123,12 @@ export class ProjectSetup {
     const setUp = `Set up ${chosen.length} project${chosen.length > 1 ? "s" : ""}`;
     const buttons = {
       // Cloning writes new folders, so it gets a second look; registering alone goes straight through.
-      choose: [["setup-later", "Not now", false, close], chosen.length && ["setup-go", setUp, true, clones ? go("confirm") : (_e, cx) => this.apply(cx)]],
+      choose: [["setup-teams", "Teams", false, (_e, cx) => owner.backFromSetup(cx)], ["setup-later", "Not now", false, close], chosen.length && ["setup-go", setUp, true, clones ? go("confirm") : (_e, cx) => this.apply(cx)]],
       confirm: [["setup-back", "Back", false, go("choose")], ["setup-apply", "Clone and set up", true, (_e, cx) => this.apply(cx)]],
       error: [["setup-back", "Back", false, (_e, cx) => owner.backFromSetup(cx)], ["setup-retry", "Refresh search", true, (_e, cx) => this.load(cx)]],
-      done: [["setup-done", "Done", true, close]],
+      done: [["setup-teams", "Teams", false, (_e, cx) => owner.backFromSetup(cx)], ["setup-done", "Done", true, close]],
       partial: [["setup-retry", "Search again", false, (_e, cx) => this.load(cx)], ["setup-done", "Done", true, close]],
-      none: [["setup-retry", "Search again", false, (_e, cx) => this.load(cx)], ["setup-done", "Close", true, close]],
+      none: [["setup-teams", "Teams", false, (_e, cx) => owner.backFromSetup(cx)], ["setup-retry", "Search again", false, (_e, cx) => this.load(cx)], ["setup-done", "Close", true, close]],
     }[step] ?? [];
     const header = (name) => {
       const of = list.filter((i) => i.company === name);

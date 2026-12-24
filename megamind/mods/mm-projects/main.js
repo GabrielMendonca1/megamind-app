@@ -1,7 +1,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { run, layout, props, spaces, agents, panes, theme, checking, shared, setShared, openOverlay, closeOverlay, exec, appHome, readTextFile, pickFolder, window, notify } from "herdr";
-import { PAGES, siteUrl, diagnose, teamState, TeamSync, FollowUp } from "./entry.js";
+import { teamUrl, diagnose, teamState, TeamSync, FollowUp } from "./entry.js";
 import { mmInstalled } from "./local.js";
 import { ensureSelfUpdatingMm } from "./mm-bootstrap.js";
 
@@ -76,9 +76,9 @@ export default class MegamindProjects extends View {
     return this.probe.value;
   }
 
-  // A team page (or the invites) in the browser, then a check when the person comes back.
-  browse(cx, path) {
-    cx.open_url(siteUrl(this.status, path));
+  // A team's page in the browser, then a check when the person comes back.
+  browse(cx, team) {
+    cx.open_url(teamUrl(this.status, team));
     this.follow.start();
   }
 
@@ -486,7 +486,7 @@ export default class MegamindProjects extends View {
       .when(Boolean(team.error), (el) => el.child(div().truncate().text_size(11.5).text_color(t.dim).child(team.error)))
       .child(h_flex().gap(8).pt(2)
         .child(btn("team-check", this.checkingNow ? "Checking…" : "Check again", team.tone !== "blocked", (_e, cx) => this.refresh(cx, "manual")))
-        .when(team.tone === "blocked", (el) => el.child(btn("team-site", "Open on the site", true, (_e, cx) => this.browse(cx, PAGES.team(team.slug))))));
+        .when(team.tone === "blocked", (el) => el.child(btn("team-site", "Open on the site", true, (_e, cx) => this.browse(cx, team)))));
   }
 
   render(cx) {
