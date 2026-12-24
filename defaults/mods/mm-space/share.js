@@ -30,7 +30,6 @@ export async function shareSpace(id, target = destination(id)) {
       account, folder, company, project, name, branch, shared: true, hub: { id: hub, account },
     } });
   }
-  const pass = await api(base + "/" + esc(hub) + "/passes", "POST", { guest_name: "Guest", ttl_hours: 24 });
   await api.verify();
-  return pass;
+  return hub;
 }

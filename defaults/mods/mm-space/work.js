@@ -31,7 +31,7 @@ export class SpaceWork {
     const t = this.target, team = shared("mm.teamSpaces"), cat = shared("mm.catalog");
     if (this.closed || !t.account || team?.account !== t.account || cat?.account !== t.account ||
         team.session !== t.session || shared("mm.sessionChanged") !== t.session ||
-        !cat.companies?.some(c => c.slug === t.slug && c.role !== "guest" && c.user === t.user && c.features?.includes(feature))) return null;
+        !cat.companies?.some(c => c.slug === t.slug && c.user === t.user && c.features?.includes(feature))) return null;
     return team.rows.find(s => s.work && s.joined && s.slug === t.slug && s.user === t.user && s.id === t.id && s.project === t.project);
   }
 
@@ -50,7 +50,7 @@ export class SpaceWork {
         const status = await api.verify();
         if (!this.current() || !status.features?.includes(feature) || space?.id !== t.id ||
             (space.company && space.company !== t.slug) || space.project_id !== t.project || space.visibility !== "shared" ||
-            !space.members?.some(m => m.id === t.user && m.role !== "guest") || !Array.isArray(space.sessions)) throw Error();
+            !space.members?.some(m => m.id === t.user) || !Array.isArray(space.sessions)) throw Error();
         this.sessions = space.sessions.map(activity);
         this.failed = false;
       } catch {

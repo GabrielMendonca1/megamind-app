@@ -161,7 +161,7 @@ test("only an existing checkout can supply a local path; never run a remote comm
   assert.equal(projectOf(host.spaces[0], "team"), "site");
 });
 
-test("unshared, guest, changed account and stale details cannot authorize a join", async () => {
+test("unshared, changed account and stale details cannot authorize a join", async () => {
   rooms.push({ ...room("private", "ben"), visibility: "private" });
   await open("ana");
   assert.equal(rows().length, 2);
@@ -171,8 +171,6 @@ test("unshared, guest, changed account and stale details cannot authorize a join
   assert.ok(!calls.some(s => s.startsWith("POST")));
   assert.deepEqual(rows(), []);
   await open("ana");
-  mm.companies[0].role = "guest";
-  await refresh(); assert.deepEqual(rows(), []);
   mm.status.signed_in = false;
   await refresh(); assert.equal(host.shared["mm.teamSpaces"], null);
 });
@@ -389,14 +387,13 @@ test("a shared space of mine nobody used for days suggests archiving; it stays h
   assert.equal(find(show(), "archive-mine"), null);
 });
 
-test("no archive hint for a recent space, one with agents or guests, someone else's, or an older hub", async () => {
+test("no archive hint for a recent space, one with agents, someone else's, or an older hub", async () => {
   mm.projects.team[0].folder = "/work";
   const old = new Date(Date.now() - 9 * day).toISOString();
   const alone = () => Object.assign(room("one", "ana"), { members: [{ id: "ana", role: "owner", agents: [] }] });
   const cases = [
     [alone(), new Date(Date.now() - day).toISOString()], // used yesterday
     [room("one", "ana"), old], // an agent in it
-    [Object.assign(alone(), { members: [{ id: "ana", role: "owner", agents: [] }, { id: "guest:x", role: "guest", agents: [] }] }), old],
     [Object.assign(room("one", "ben"), { members: [{ id: "ben", role: "owner", agents: [] }, { id: "ana", role: "member", agents: [] }] }), old],
     [alone(), undefined], // a hub without last_active_at
   ];

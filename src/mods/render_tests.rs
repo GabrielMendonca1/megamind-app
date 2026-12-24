@@ -116,7 +116,7 @@ impl Staged {
     fn wrapper(&self, entry: &str, setup: &str) -> PathBuf {
         let dir = self.0.clone();
         std::fs::write(dir.join("main.js"), format!(
-            "import Real from './{entry}/main.js'; export default class Scenario extends Real {{ init(props, cx) {{ super.init(props, cx); {setup} }} }}"
+            "import {{ setShared }} from 'herdr'; import Real from './{entry}/main.js'; export default class Scenario extends Real {{ init(props, cx) {{ super.init(props, cx); {setup} }} }}"
         )).unwrap();
         dir
     }
@@ -668,8 +668,41 @@ fn agents_list_shows_background_sessions(cx: &mut TestAppContext) {
     terminals.push(json!({"address":"t8","name":"Dev server","title":"","argv":["sh"],"parent":null,"labels":{},"state":"live","cwd":"/fixture/project"}));
     values.insert("terminals".into(), Value::Array(terminals));
     let tree = describe_with_values(cx, &staged, "mods/sheet-side", values, None).unwrap();
-    assert!(tree.contains("Background") && tree.contains("Weekly report"), "{tree}");
+    assert!(tree.contains("background") && tree.contains("Weekly report"), "{tree}");
     assert!(!tree.contains("Dev server"), "{tree}");
+}
+
+#[gpui::test]
+fn agents_list_counts_and_shows_sessions_outside_the_app(cx: &mut TestAppContext) {
+    cx.update(herdr_shell::init);
+    let staged = Staged::new();
+    // t1 (pi, working) and t2 (pi, done) are the app's; mm also knows one in another terminal
+    // app, one it runs in the background and one the agent in t1 started from its shell. The
+    // program in t9 reports no status: only mm knows it is an agent.
+    let setup = r#"
+        const s = (session_id, over) => ({ session_id, harness: "pi", label: "pi · x", opened_by: "person", visibility: "other", activity: "idle", ...over });
+        const apart = [s("m1", { cwd: "/work/tmux-job", activity: "working" }), s("m2", { cwd: "/work/quiet", label: "Nightly", visibility: "background" }),
+            s("m3", { cwd: "/work/child", opened_by: "session" }), s("m4", { cwd: "/work/other-client", harness: "claude-code" })];
+        this.agents.mm = { items: apart, busy: new Set(), openerTerminal: o => o.session_id === "m3" ? "t1" : null,
+            place: () => ({ seats: new Map([["t9", s("m9", { cwd: "/work/seated", activity: "working" })]]), apart }) };
+        this.agents.idleOpen = true;
+    "#;
+    for (sort, sections) in [("priority", ["Working", "Idle", "No status"]), ("grouped", ["Local", "Background", "Outside this app"])] {
+        let mut values = fixture(true, json!({"part":"agents"}), updates("current", "current"));
+        values.insert("checking".into(), json!(true));
+        let mut terminals = values["terminals"].as_array().cloned().unwrap();
+        terminals.push(json!({"address":"t9","title":"","argv":["sh"],"parent":null,"labels":{},"state":"live","cwd":"/work/seated"}));
+        values.insert("terminals".into(), Value::Array(terminals));
+        let setup = format!("{setup} setShared('agents.sort', '{sort}');");
+        let tree = describe_with_values(cx, &staged, "mods/sheet-side", values, Some(&setup)).unwrap();
+        for text in ["tmux-job", "· Nightly", "child", "other-client", "seated", "outside", "background"].iter().chain(&sections) {
+            assert!(tree.contains(text), "{sort}: no {text}: {tree}");
+        }
+        for id in ["mm-m1", "mm-m2", "mm-m3", "mm-m4", "bg-t9", "agent-t1", "agent-t2"] {
+            assert_eq!(tree.matches(&format!("{id}\"")).count(), 1, "{sort}: {id}: {tree}");
+        }
+        assert!(tree.contains("\"7\""), "{sort}: three in the app and four that only mm knows: {tree}");
+    }
 }
 
 /// A mod's localStorage write lands on the executor; one that lands after the

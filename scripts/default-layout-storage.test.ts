@@ -17,7 +17,7 @@ async function harness() {
   const globals = {
     View: class {}, checking: () => false, props: () => null, ScrollHandle: { new: () => ({}) },
     // sheet-side/sessions.js (mm's background sessions) is its own module.
-    MmSessions: class { background() { return []; } terminalOf() { return null; } labelOf() { return null; } },
+    MmSessions: class { items = []; place() { return { seats: new Map(), apart: [] }; } },
     localStorage: {
       getItem: (key: string) => data.get(key),
       setItem: (key: string, value: string) => data.set(key, value),

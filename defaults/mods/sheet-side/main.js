@@ -1,15 +1,16 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { agents, checking, hc, keys, layout, openOverlay, props, run, setShared, shared, spaces, theme, updates, window } from "herdr";
-import { AgentList, countAgents, groupedBySpace } from "./agents.js";
+import { checking, hc, keys, layout, openOverlay, props, run, setShared, shared, spaces, theme, updates, window } from "herdr";
+import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
+import { SessionMenu } from "./session-menu.js";
 import { SpaceList } from "./spaces.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 
 export default class SheetSide extends View {
   init(_props, cx) {
     const options = props();
-    if (options?.menu) { this.menu = new SidebarMenu(options, cx); return; }
+    if (options?.menu) { this.menu = options.menu === "session" ? new SessionMenu(options, cx) : new SidebarMenu(options, cx); return; }
     this.part = options?.part ?? "spaces";
     const persist = !checking();
     if (this.part === "spaces") {
@@ -78,12 +79,10 @@ export default class SheetSide extends View {
     return h_flex().size_full().pt(11).pl(10).pr(8).gap(3).items_center().child(this.search(t, mac, width)).child(toggle);
   }
 
-  // "Agents 12": the window has no status row to count them. Grouped by space, no
+  // "Agents 12", every open agent session on the list: the window has no status row to count them. Grouped by space, no
   // "Needs you" group says how many need you, so the heading does.
-  agentsTitle(t) {
-    const list = agents();
+  agentsTitle(t, { list, count }) {
     const needs = groupedBySpace() ? list.filter(a => a.status === "blocked").length : 0;
-    const count = countAgents(); // helpers and background agents count too
     return h_flex().gap(6).items_center().child("Agents")
       .when(count > 0, el => el.child(div().text_color(t.dim).opacity(0.8).child(String(count))))
       .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`${needs} ${needs === 1 ? "needs" : "need"} you`)));
@@ -196,18 +195,19 @@ export default class SheetSide extends View {
 
   agentList(t, narrow) {
     const grouped = groupedBySpace();
+    const census = this.agents.census();
     const sort = this.button(t, "sheet-agent-sort", grouped ? "layers" : "clock",
       `Sort agents: ${grouped ? "Grouped by space" : "Priority"}`,
       () => openOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }));
     return v_flex().size_full().min_h(0).text_size(props()?.desk ? 12 : 13)
       .when(!narrow, el => el.child(this.heading(t, h_flex().id("sheet-agents-fold").cursor_pointer()
         .hover(s => s.text_color(t.foreground)).on_click(() => this.foldAgents(!this.folded))
-        .child(this.agentsTitle(t))).mx(8).mt(6).child(sort)))
-      .when(!narrow && !this.folded && agents().length === 0, el => el.child(div().px(16).text_size(12).line_height("18px").text_color(t.dim)
+        .child(this.agentsTitle(t, census))).mx(8).mt(6).child(sort)))
+      .when(!narrow && !this.folded && census.count === 0, el => el.child(div().px(16).text_size(12).line_height("18px").text_color(t.dim)
         .tooltip("Older versions and agents inside tmux may not report it.")
         .child("Agents show up here once they report their status.")))
       .when(!this.folded || narrow, el => el.child(v_flex().id("sheet-agents").flex_1().min_h(0).px(narrow ? 0 : 8)
-        .overflow_y_scrollbar().mode("hover").children(this.agents.rows(t, narrow))))
+        .overflow_y_scrollbar().mode("hover").children(this.agents.rows(t, narrow, census))))
       .when(!narrow && !this.folded && this.unpaired && !shared("herd.discoveryDismissed"), el => el.child(this.herdDiscovery(t)))
       .when(narrow, el => el.child(h_flex().h(28).flex_none().items_center().justify_center()
         .child(div().id("sheet-agents-expand").text_color(t.dim).hover(s => s.text_color(t.foreground)).tooltip("Expand sidebar")

@@ -1,5 +1,18 @@
 # Megamind Desktop changelog
 
+## [0.4.0] - 2026-12-23
+
+### New
+- **Agents** lists and counts every agent session open on this computer that mm knows, each once: also the ones in another terminal app, tmux or the background, with a small `outside` or `background` mark. Clicking one shows where it runs; it never opens a copy or ends it. A closed session leaves the list within seconds. Requires mm 0.4 or later (#27).
+
+### Changed
+- **Share** makes a space visible to your company, so teammates can find it under Shared and join (#26).
+- Clicking an idle background session no longer moves it to a tab right away: choose **Open in a tab** in its menu (#27).
+- mm updates itself. Computers with an mm older than 0.5.0 get 0.5.0 once, from the official installer (#25).
+
+### Removed
+- Guest links (Space Pass): inviting outsiders to one space, joining with a link, and the guest list (#26).
+
 ## [0.3.4] - 2026-12-16
 
 ### New

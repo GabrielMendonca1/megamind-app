@@ -7,6 +7,7 @@ const otherTests = [
   "scripts/picker.test.ts",
   "scripts/palette.test.ts",
   "scripts/agents.test.ts",
+  "scripts/agent-sessions.test.ts",
   "scripts/spaces.test.ts",
   "scripts/mod-storage.test.ts",
   "scripts/default-layout-storage.test.ts",
