@@ -804,7 +804,7 @@ function updateView(release = true, latest = "0.1.21-megamind.2") {
   const target = "macos-aarch64";
   const url = `https://megamind.ogtecnologia.com.br/app-releases/app/${latest}/herdr-app-${target}.tar.gz`;
   const disk = {
-    agent: { release: { repo, tag: "v1.0.9" } } as any, mm: "0.3.2", mmLatest: "0.3.3", fail: false,
+    agent: { release: { repo, tag: "v1.0.9" } } as any, mm: "0.3.2", mmLatest: "0.3.3", mmSays: "", mmNext: "", fail: false,
   };
   const host = {
     updates: () => state, window: () => ({ platform: "macos" }),
@@ -813,6 +813,11 @@ function updateView(release = true, latest = "0.1.21-megamind.2") {
     exec: async (file: string, argv: string[]) => {
       calls.push([file, ...argv]);
       const ok = (stdout: string) => ({ code: 0, stdout });
+      if (file.endsWith("/mm") && argv[0] === "update") {
+        if (argv[1] === "--check") return ok(disk.mmSays);
+        if (!disk.fail) disk.mm = disk.mmNext;
+        return ok("");
+      }
       if (file.endsWith("/mm")) return ok(disk.mm);
       if (file === "/usr/bin/curl") {
         const feed = argv.at(-1)!;
@@ -890,6 +895,30 @@ test("manual-only mode avoids automatic network checks; disabled updates never r
   expect(calls.length).toBe(count);
   expect(control(ui(), "st-check-updates")).toBeUndefined();
   expect(control(ui(), "st-mm-update")).toBeUndefined();
+});
+
+test("an mm that updates itself is asked for its own release; an older one is reinstalled", async () => {
+  const { disk, view, click, scan, ui, calls } = updateView();
+  Object.assign(disk, { mm: "0.6.0", mmLatest: "0.5.0", mmSays: "mm 0.6.0: 0.6.1 is available. Run mm update to install it.\n", mmNext: "0.6.1" });
+  await scan();
+  expect(view.components.mm.latest).toBe("0.6.1");
+  expect(calls.some(c => c.at(-1)!.endsWith("mm/latest"))).toBeFalse();
+  await click("st-mm-update");
+  expect(view.components.mm.version).toBe("0.6.1");
+  expect(view.components.mm.status).toBe("Updated.");
+  for (const [says, status] of [["mm 0.6.1 is up to date.\n", "Up to date."], ["what?", "Could not check for updates. Try again."]]) {
+    disk.mmSays = says;
+    await scan();
+    expect(view.components.mm.status).toBe(status);
+    expect(control(ui(), "st-mm-update")).toBeUndefined();
+  }
+  // 0.4.x has no `mm update`.
+  Object.assign(disk, { mm: "0.4.6", mmLatest: "0.5.0" });
+  calls.length = 0;
+  await scan();
+  await click("st-mm-update");
+  expect(calls.some(c => c[0].endsWith("/mm") && c[1] === "update")).toBeFalse();
+  expect(view.components.mm.version).toBe("0.5.0");
 });
 
 test("invalid feeds, custom agents and unchanged binaries cannot report successful updates", async () => {

@@ -30,6 +30,12 @@ try {
   & $file
 } finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }`;
 
+// mm 0.5.0 is the first that updates itself; an older one has no `mm update`.
+export function selfUpdating(mm) {
+  const [major, minor] = mm.replace(/^v/, "").split(/[.-]/).map(Number);
+  return major > 0 || minor >= 5;
+}
+
 export function componentUpdates(platform, { exec, readTextFile, home }) {
   const win = platform === "windows";
   const powershell = (script, timeout) => command("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], timeout);
@@ -60,7 +66,19 @@ export function componentUpdates(platform, { exec, readTextFile, home }) {
     return { local: true, version: `Local · Pi ${version(active.officialVersion)}` };
   }
 
-  async function latest(id) {
+  const mmUpdate = (args, timeout) => win
+    ? powershell(`& (Join-Path $env:LOCALAPPDATA 'Programs\\Megamind\\mm.exe') update ${args.join(" ")}; exit $LASTEXITCODE`, timeout)
+    : command(`${home()}/.local/bin/mm`, ["update", ...args], timeout);
+
+  // `current` is the installed version.
+  async function latest(id, current) {
+    if (id === "mm" && selfUpdating(current)) {
+      // mm knows where its releases are, and checks their signature: ask it, not a site.
+      const said = await mmUpdate(["--check"], 30000);
+      const offer = /: (\S+) is available/.exec(said);
+      if (!offer && !/is up to date/.test(said)) throw new Error("Unknown answer");
+      return offer ? version(offer[1]) : current;
+    }
     if (id === "mm") return version(await get(`${site}/mm/latest`));
     if (id === "desktop") {
       const data = JSON.parse(await get(`${site}/app-releases/app/latest.json`));
@@ -93,13 +111,9 @@ export function componentUpdates(platform, { exec, readTextFile, home }) {
     const current = await installed(id);
     if (current.custom || current.version !== offer.version) throw new Error("Installation changed");
     if (id === "mm") {
-      // mm 0.5.0+ updates itself; "Update" asks it to do so now instead of reinstalling it.
-      const clean = current.version.replace(/^v/, "").split(/[.-]/).map(Number);
-      const selfUpdating = clean[0] > 0 || clean[1] >= 4;
-      if (selfUpdating) {
-        if (win) await powershell(`& (Join-Path $env:LOCALAPPDATA 'Programs\\Megamind\\mm.exe') update; exit $LASTEXITCODE`, 600000);
-        else await command(`${home()}/.local/bin/mm`, ["update"], 600000);
-      } else if (win) await powershell(`$env:MM_VERSION = '${tag}'\n${installWindows}`, 600000);
+      // "Update" asks a self-updating mm to do it now instead of reinstalling it.
+      if (selfUpdating(current.version)) await mmUpdate([], 600000);
+      else if (win) await powershell(`$env:MM_VERSION = '${tag}'\n${installWindows}`, 600000);
       else await command("/bin/sh", ["-c", installMac, "mm-install", tag], 600000);
     } else {
       // The Agent wrapper downloads and verifies its own signed artifacts.
