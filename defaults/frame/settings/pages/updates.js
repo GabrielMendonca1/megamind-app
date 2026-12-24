@@ -44,7 +44,7 @@ export const updatesPage = {
           Object.assign(item, local);
           if (local.custom) { item.status = "Managed by a custom release channel."; return; }
           if (!online) { item.status = "Choose Check now to look for updates."; return; }
-          const latest = await this.updater.latest(id);
+          const latest = await this.updater.latest(id, local.version);
           const clean = (v) => v.replace(/^v/, "");
           // Upstream and branded builds of the same base have different suffixes.
           const source = id === "desktop" && latest.startsWith(`${local.version}-megamind.`);
