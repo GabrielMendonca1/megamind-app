@@ -1541,7 +1541,7 @@ fn settings_providers_show_profile_and_usage(cx: &mut TestAppContext) {
     for (setup, expected) in [
         ("this.providerList = {session:null,groups:[]};", "No accounts linked yet."),
         ("this.providerList = {session:null,at:1,groups:[{id:'anthropic',usage:{},accounts:[{name:'Work',data:{active:false,switchable:true,session:{used:62,resets:123456789},weekly:{used:0}}}]}]};", "62% used"),
-        ("this.providerList = {session:null,groups:[{id:'custom',accounts:[{name:'work',default:true},{name:'other'}]}]};", "Profile default"),
+        ("this.providerList = {session:null,groups:[{id:'custom',accounts:[{name:'work',default:true},{name:'other'}]}]};", "In use"),
     ] {
         let mut values = fixture(true, json!({"section":"providers"}), updates("current", "current"));
         values.insert("checking".into(), json!(true));

@@ -96,6 +96,9 @@ export default class Settings extends View {
     else if (this.providerList?.form) {
       if (this.providerList.form.busy) return;
       this.providerList.form = this.providerList.editing = null;
+    } else if (this.providerList?.edit) {
+      if (this.providerList.edit.busy) return;
+      this.providerList.edit = null;
     } else if (!this.cancelHerdEdit()) {
       if (this.stack.length) this.popPage(cx);
       else this.closeWindow();

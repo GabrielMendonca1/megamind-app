@@ -546,8 +546,10 @@ export default class MegamindProjects extends View {
         .items_center().rounded(7).text_size(this.directory ? 12 : 13).text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_click(() => openOverlay(ONBOARD)).child(svg(ICON("plus")).size(13)).child("Join a team…")));
     const accounts = this.chip("agent-accounts", t, false, svg("frame/settings/providers.svg").size(15).text_color(t.muted), 0, t.working,
-      "Agent accounts", () => openOverlay({ mod: "mm-usage", kind: "popup", width: 310,
-        props: { message: true, directory: this.directory ? props().overlay : null } }));
+      "Agent accounts", () => {
+        if (this.directory) closeOverlay(props().overlay);
+        run("app.settings", { section: "providers" });
+      });
     if (this.directory) return this.directory.render(t, this, { views, off, unlinked, list, accounts, waiting });
     return v_flex().id("root").size_full().bg(t.chrome).text_color(t.foreground)
       .child(h_flex().px(16).pt(8).pb(4).gap(6).items_center()

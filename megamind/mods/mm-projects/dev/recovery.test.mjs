@@ -88,29 +88,35 @@ test("signed-in user: discover once, revalidate, link only the chosen folder, pu
   assert.equal(overlays.at(-1).props.project, "other");
 });
 
-test("Projects shows a short message, not a sign-in modal or a second usage poll", async () => {
+test("the accounts button in Projects opens Providers", async () => {
   const view = new Projects(); view.init({},cx); await finish();
+  const before = overlays.length;
   click(view, "agent-accounts");
-  const popup = overlays.at(-1);
-  assert.equal(popup.kind, "popup");
-  assert.equal(popup.props.message, true);
-  props = popup.props;
-  const before = requests.length;
-  const usage = new Usage(); usage.init({},cx);
-  click(usage, "usage-manage"); await finish();
   assert.deepEqual(runs.pop(), ["app.settings", {section: "providers"}]);
-  assert.equal(requests.length, before);
-  assert.equal(actions.has("account-add"), false);
-  props = {};
+  assert.equal(overlays.length, before);
 });
 
-test("usage bar hides old data on session changes and opens only a summary", async () => {
+test("the usage bar hides old data on session changes and its popup switches accounts", async () => {
   const usage = new Usage(); usage.init({},cx); await finish();
-  usage.providers = [{id: "anthropic", accounts: [{name: "private", active: true, session: {used: 0}, weekly: {used: 99}}]}];
+  const accounts = [{name: "private", active: true, switchable: true, session: {used: 0}, weekly: {used: 99}}, {name: "other", switchable: true}];
+  usage.providers = [{id: "anthropic", accounts}];
   click(usage, "usage-anthropic");
-  assert.equal(overlays.at(-1).kind, "popup");
-  assert.match(overlays.at(-1).props.summary, /0% 5h · 99% wk/);
-  assert.ok(!JSON.stringify(overlays.at(-1)).includes("private"));
+  const popup = overlays.at(-1);
+  assert.deepEqual([popup.kind, popup.props], ["popup", {menu: "anthropic"}]); // never the names
+  props = popup.props;
+  const menu = new Usage(); menu.init({},cx); await finish();
+  menu.providers = [{id: "anthropic", accounts}];
+  const before = requests.length;
+  actions.clear(); menu.render(cx);
+  assert.ok(!actions.has("acct-private")); // already in use
+  click(menu, "acct-other"); await finish();
+  assert.match(JSON.stringify(requests.slice(before)), /usage\/switch/);
+  menu.providers = [{id: "anthropic", drift: true, accounts}];
+  actions.clear(); menu.render(cx);
+  assert.ok(!actions.has("acct-other"));
+  click(menu, "usage-manage");
+  assert.deepEqual(runs.pop(), ["app.settings", {section: "providers"}]);
+  props = {};
   state["mm.sessionChanged"] = 1;
   actions.clear(); usage.render(cx);
   assert.ok(!actions.has("usage-anthropic"));
@@ -125,7 +131,7 @@ test("Providers: duplicate labels and remote logins are not launched", async () 
     form.start(cx, meta, {accounts:[{name:"used"}]}, () => {}, current);
     await finish();
   };
-  await start("used"); assert.match(form.error,/different/);
+  await start("used"); assert.match(form.error,/already used/);
   await start("bad;exit");
   await start("work", () => false);
   assert.equal(runs.length,0);

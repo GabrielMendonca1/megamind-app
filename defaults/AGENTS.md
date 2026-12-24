@@ -30,14 +30,17 @@ from the same parts you have.
   this computer. **Choose…** links a single folder without moving or cloning it.
 - **Settings → Providers** (`app.settings {section:"providers"}`) lists Agent’s
   linked accounts on this computer (`agent_providers_v1`). While open it checks
-  the local profile for changes. **Profile default** is not a session override;
+  the local profile for changes. **In use** is the profile default, not a session override;
   check `/accounts` in Agent for the session. With `usage_v1`, local `mm` also
   checks Claude and Codex consumption and reset times. Missing limits aren't zero.
-- The accounts icon in **Projects** and the usage bar show a short message.
-  Choose **Open Providers** to manage Agent accounts. **Name login** saves an
-  unnamed login; **Add account** starts `mm usage login PROVIDER NAME` in a
-  local terminal. Finish in the browser, refresh, then **Set default** only
-  at the person's request. If the profile and login differ, resolve that in Agent.
+  With `agent_accounts_v1` each account can be used, renamed or removed there,
+  for every provider. Removing the one in use switches to another first; removing
+  the only one signs Agent out of that provider on this computer, never Claude
+  Code or the Codex CLI. Only do it at the person's request.
+- The accounts icon in **Projects** opens Providers. The usage bar opens the
+  accounts of that provider: click one to use it. **Add account** starts
+  `mm usage login PROVIDER NAME` in a local terminal and finishes in the browser.
+  If the profile and login differ, resolve that in Agent.
 
 - In `megamind` and `main`, **Spaces** shows terminal workspaces. **Shared**
   switches to the company spaces teammates shared (`spaces_list` minus your

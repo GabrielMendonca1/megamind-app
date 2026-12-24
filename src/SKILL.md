@@ -115,8 +115,8 @@ section, it selects that page. Escape backs out of the current picker, edit,
 or device page before it closes Settings. `app.settings {section:"providers"}`
 shows Agent account labels and profile defaults on this computer, not per-session
 choices. With updated `mm`, it also shows Claude and Codex usage and reset times.
-The Projects accounts button and usage bar show a brief **Open Providers** link.
-Adding a login or changing the profile default there is the person's choice.
+The usage bar opens a provider's accounts to switch. Adding, using, renaming or
+removing a login there is the person's choice.
 
 Open `mm-onboard` to check team access or review optional Mac permissions.
 On older sites, use the emailed invitation link and then **Check again**.
