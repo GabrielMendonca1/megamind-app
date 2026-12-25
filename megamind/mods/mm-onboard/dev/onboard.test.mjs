@@ -34,7 +34,7 @@ test("mm not installed: download page first, terminal command only on request", 
   await d.click("mm-download");
   assert.deepEqual(d.cx.opened, ["https://megamind.ogtecnologia.com.br/baixar"]);
   await d.click("mm-terminal");
-  assert.match(d.text(), /curl -fsSL https:\/\/megamind\.ogtecnologia\.com\.br\/install\.sh \| sh/);
+  assert.match(d.text(), /curl -fsSL https:\/\/github\.com\/GabrielMendonca1\/megamind\/releases\/latest\/download\/install\.sh \| sh/);
   // Installed and started meanwhile: the screen continues on its own.
   mm.file(true);
   await d.tick();

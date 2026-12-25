@@ -3,6 +3,7 @@
 // mm-projects keep byte-identical copies of this file (each mod is its own module root).
 
 export const SITE = "https://megamind.ogtecnologia.com.br";
+const MM_DOWNLOADS = "https://github.com/GabrielMendonca1/megamind/releases/latest/download";
 
 // Site pages a person may need. The browser has to be signed in as the account mm uses.
 export const PAGES = { home: "/app#convites", download: "/baixar", team: (slug) => "/companies/" + encodeURIComponent(slug) };
@@ -167,5 +168,8 @@ export function syncNote(error, teams) {
 
 // Technical fallback only; the main path is the download page.
 export function installCommand(platform, status) {
-  return platform === "windows" ? `irm ${siteUrl(status, "/install.ps1")} | iex` : `curl -fsSL ${siteUrl(status, "/install.sh")} | sh`;
+  const file = platform === "windows" ? "/install.ps1" : "/install.sh";
+  // A server's own installer leaves its address in mm; without a server, the project's releases.
+  const url = status?.site ? siteUrl(status, file) : MM_DOWNLOADS + file;
+  return platform === "windows" ? `irm ${url} | iex` : `curl -fsSL ${url} | sh`;
 }

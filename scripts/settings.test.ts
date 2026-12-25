@@ -822,6 +822,8 @@ test("Add a machine closes Settings before opening the settings hand-off", () =>
 
 // Exercise the actual Settings handlers, but never install on the test machine.
 
+const mmFeed = "https://github.com/GabrielMendonca1/megamind/releases/latest/download/latest";
+
 function updateView(release = true, latest = "0.1.21-megamind.2") {
   const state = {
     app: { updates: release, version: "0.1.21-megamind.1" }, core: {}, checks: release,
@@ -850,7 +852,7 @@ function updateView(release = true, latest = "0.1.21-megamind.2") {
       if (file.endsWith("/mm")) return ok(disk.mm);
       if (file === "/usr/bin/curl") {
         const feed = argv.at(-1)!;
-        if (feed.endsWith("mm/latest")) return ok(disk.mmLatest);
+        if (feed === mmFeed) return ok(disk.mmLatest);
         if (feed.endsWith("app/latest.json")) return ok(JSON.stringify({ version: latest, targets: { [target]: { url } } }));
         return ok(JSON.stringify({ schema: 1, repo, tag: "v1.0.10", assets: { "darwin-arm64": { assetId: "mac" } } }));
       }
@@ -931,7 +933,7 @@ test("an mm that updates itself is asked for its own release; an older one is re
   Object.assign(disk, { mm: "0.6.0", mmLatest: "0.5.0", mmSays: "mm 0.6.0: 0.6.1 is available. Run mm update to install it.\n", mmNext: "0.6.1" });
   await scan();
   expect(view.components.mm.latest).toBe("0.6.1");
-  expect(calls.some(c => c.at(-1)!.endsWith("mm/latest"))).toBeFalse();
+  expect(calls.some(c => c.at(-1) === mmFeed)).toBeFalse();
   await click("st-mm-update");
   expect(view.components.mm.version).toBe("0.6.1");
   expect(view.components.mm.status).toBe("Updated.");
@@ -948,6 +950,16 @@ test("an mm that updates itself is asked for its own release; an older one is re
   await click("st-mm-update");
   expect(calls.some(c => c[0].endsWith("/mm") && c[1] === "update")).toBeFalse();
   expect(view.components.mm.version).toBe("0.5.0");
+  const install = calls.find(c => c[0] === "/bin/sh")!;
+  expect(install[2]).toContain("https://github.com/GabrielMendonca1/megamind/releases/download/v0.6.0/install.sh");
+  expect(install.at(-1)).toBe("0.5.0");
+});
+
+test("both ways to install mm use the same installer and hashes", async () => {
+  const parts = async (file: string) => (await Bun.file(new URL(file, import.meta.url)).text()).match(/const mm(Releases|Installer) = [^;]+;|[0-9a-f]{64}|(curl|Invoke-WebRequest) .*install\.(sh|ps1).*/g);
+  const settings = await parts("../defaults/frame/settings/component-updates.js");
+  expect(settings).toHaveLength(6);
+  expect(settings).toEqual(await parts("../megamind/mods/mm-projects/mm-bootstrap.js"));
 });
 
 test("invalid feeds, custom agents and unchanged binaries cannot report successful updates", async () => {

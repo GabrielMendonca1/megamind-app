@@ -1,5 +1,6 @@
 {
   "place": "none",
+  "overlay": { "kind": "dialog", "width": 1060, "height": 660, "props": { "board": true } },
   "palette": [
     {
       "title": "Megamind: space panel",
@@ -8,6 +9,14 @@
         "id": "space-side"
       },
       "words": "megamind space panel chat conversation painel conversa"
+    },
+    {
+      "title": "Megamind: company board",
+      "command": "mod.open",
+      "args": {
+        "name": "mm-space"
+      },
+      "words": "megamind company board tasks notes quadro empresa tarefas notas"
     },
     {
       "title": "Megamind: new space",

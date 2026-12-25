@@ -4,6 +4,7 @@
 // Keep private content in memory only; persist read markers per account and company.
 import { checking, window as appWindow } from "herdr";
 import { connect, endpoint, signedOut } from "./api.js";
+import { BOARD, openTasks } from "./board.js";
 import { randomUUID } from "crypto";
 
 export const ACTIVE = ["sent", "accepted", "in_progress"];
@@ -90,12 +91,14 @@ export class Hub {
       const d = { asks: [], people: [], convs: [], ...(same && old), slug: c.slug, name: c.name || c.slug, me: c.user, error: "" };
       try {
         const base = "/v1/companies/" + esc(c.slug);
-        const [convs, people, asks] = await Promise.all([api(base + "/conversations"), all && api(base + "/people"),
-          all && api("/hub/" + esc(c.slug) + "/me/requests?box=all&limit=30")]);
+        const [convs, people, asks, board] = await Promise.all([api(base + "/conversations"), all && api(base + "/people"),
+          all && api("/hub/" + esc(c.slug) + "/me/requests?box=all&limit=30"),
+          all && api.features.includes(BOARD) && c.features?.includes(BOARD) && openTasks(api, c.slug).catch((e) => { if (e.identity) throw e; return old?.board ?? null; })]);
         d.convs = convs.items;
         const me = people && people.items.find((p) => p.id === d.me);
         if (people) [d.people, d.mine] = [people.items.filter((p) => p.id !== d.me && p.handle), [me?.name, me?.handle].filter(Boolean)];
         if (asks) d.asks = asks.items;
+        if (all) d.board = board || null;
       } catch (e) { if (e.identity) throw e; d.error = e.message; }
       return d;
     }));

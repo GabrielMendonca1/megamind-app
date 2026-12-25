@@ -10,7 +10,7 @@ test("site pages come from mm's site, only https (or http on this computer)", ()
   assert.equal(siteUrl({ site: "javascript:alert(1)" }, "/"), SITE + "/");
   assert.equal(siteUrl({ site: "https://user:pw@x.test" }, "/"), SITE + "/");
   assert.equal(siteUrl(null, PAGES.team("a b/c")), SITE + "/companies/a%20b%2Fc");
-  assert.match(installCommand("windows", null), /^irm https:\/\/megamind\.ogtecnologia\.com\.br\/install\.ps1 \| iex$/);
+  assert.match(installCommand("windows", null), /^irm https:\/\/github\.com\/GabrielMendonca1\/megamind\/releases\/latest\/download\/install\.ps1 \| iex$/);
   assert.match(installCommand("macos", { site: "https://s.test" }), /^curl -fsSL https:\/\/s\.test\/install\.sh \| sh$/);
 });
 
