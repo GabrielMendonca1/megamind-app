@@ -1,5 +1,10 @@
 # Megamind Desktop changelog
 
+## [0.5.1] - 2026-12-24
+
+### Changed
+- mm is installed from the project's signed releases on GitHub, no longer from the old site. mm 0.6.0 is there: with it, **Rename** and **Remove** appear in Settings → Providers, and more than one server works (#33).
+
 ## [0.5.0] - 2026-12-24
 
 ### New
