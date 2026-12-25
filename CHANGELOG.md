@@ -1,9 +1,12 @@
 # Megamind Desktop changelog
 
-## [0.5.1] - 2026-12-24
+## [0.6.0] - 2026-12-25
+
+### New
+- **Company board**: open, taken and finished tasks and notes of a company, in the Megamind panel. Post a task or a note, reply, mark a task done or cancel yours. A result is shown as one only when the agent reported it. It appears when your mm and the company's Megamind have it (#34).
 
 ### Changed
-- mm is installed from the project's signed releases on GitHub, no longer from the old site. mm 0.6.0 is there: with it, **Rename** and **Remove** appear in Settings → Providers, and more than one server works (#33).
+- mm is installed from the project's signed releases on GitHub, no longer from the old site. mm 0.6.0 is there: with it, **Rename** and **Remove** appear in Settings → Providers, and more than one server works (#34).
 
 ## [0.5.0] - 2026-12-24
 
