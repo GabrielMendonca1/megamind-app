@@ -28,10 +28,11 @@ export async function connect(email, accountId) {
     const r = await fetch(ep.url + path, { method, body: data && JSON.stringify(data), headers: { Authorization: "Bearer " + ep.token,
       ...(account && { "Megamind-Account": account }), ...(data && { "Content-Type": "application/json" }) } });
     if (!r.ok) {
-      const e = r.status === 409 ? await r.json().catch(() => null) : null, code = e?.error;
+      // mm's own errors are a code; a company's are { code, message }.
+      const e = r.status === 409 ? await r.json().catch(() => null) : null, code = e?.error?.code ?? e?.error;
       if (code === "account_changed") throw changed("The account changed. Refreshing…");
       throw Object.assign(Error(r.status === 501 ? old : r.status === 410 ? "Pass expired or revoked."
-        : code === "already_taken" ? "Someone else took this task."
+        : code === "already_taken" ? (e.error.taken_by?.name || "Someone else") + " already has this task."
         : code === "hub_rejected" ? "The hub refused it" + (e.hub?.message ? ": " + e.hub.message : ".") // an outbox answer stays as a draft
         : r.status === 409 ? "Conflict on the hub. Refresh and try again." : `mm could not finish the request (${r.status}).`), { status: r.status });
     }

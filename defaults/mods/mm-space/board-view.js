@@ -162,7 +162,7 @@ export class BoardView {
   render(t) {
     const b = this.board, account = shared("mm.catalog")?.account || null;
     const stale = !checking() && b.account && account !== b.account; // signed out or switched: show nothing of the old account
-    const note = stale ? "The account changed. Refreshing…" : b.company ? b.cols ? "" : b.failed || "Loading the board…"
+    const note = stale ? account ? "The account changed. Refreshing…" : "Checking your Megamind account…" : b.company ? b.cols ? "" : b.failed || "Loading the board…"
       : b.account ? "None of your companies has a board yet. It comes with an update of the company's Megamind." : "Sign in to Megamind to see your company's board.";
     const root = v_flex().id("mm-board").size_full().bg(t.popover).text_color(t.foreground).text_size(13);
     if (note) return root.child(stale ? h_flex().h(48).flex_none() : this.header(t)).child(text(13, b.failed && !stale ? t.blocked : t.muted, note).px(18).py(6));
