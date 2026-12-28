@@ -1016,15 +1016,12 @@ fn websocket_write_rejects_after_the_server_closes(cx: &mut TestAppContext) {
     let (_runtime, view, mut context) = probe(cx, &source);
     context.run_until_parked();
     server.join().expect("WebSocket server");
-    thread::sleep(Duration::from_millis(10));
+    // Joining the peer does not mean the socket reactor has delivered its close.
     context.executor().advance_clock(Duration::from_millis(10));
-    context.run_until_parked();
-    draw(&mut context, &view);
-    let rendered = snapshot(&mut context, &view);
-    assert!(
-        rendered.contains("rejected:WebSocket connection is closed"),
-        "{rendered}"
-    );
+    let expected = "rejected:WebSocket connection is closed";
+    let deadline = Instant::now() + Duration::from_secs(1);
+    let rendered = wait_for_socket_snapshot(&mut context, &view, expected, deadline);
+    assert!(rendered.contains(expected), "{rendered}");
 }
 
 #[gpui::test]
