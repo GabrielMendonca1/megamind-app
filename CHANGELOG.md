@@ -1,5 +1,10 @@
 # Megamind Desktop changelog
 
+## [0.6.1] - 2026-12-28
+
+### Fixed
+- Megamind and macOS use much less CPU in the background. The panels' requests to mm each reloaded every root certificate on the computer; they now share one HTTP client. After changing proxy settings or adding a root certificate, restart Megamind (upstream herdr-app #1500, thanks @mtthmmnd).
+
 ## [0.6.0] - 2026-12-25
 
 ### New
