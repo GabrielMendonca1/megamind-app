@@ -70,6 +70,8 @@ jobs:
           persist-credentials: false
       - name: Check release packaging
         run: python3 -m unittest discover -s scripts -p test_distribution.py
+      - name: Check cache report fixtures
+        run: python3 -B -m unittest discover -s scripts -p test_ci_cache_report.py
       - name: Install Bun
         shell: bash
         run: |
@@ -143,6 +145,10 @@ jobs:
             target
           key: ci-v2-${{ matrix.platform }}-${{ env.RUST_TOOLCHAIN }}-zig${{ env.ZIG_VERSION }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'vendor/**', 'crates/**', 'scripts/gpui-base.Cargo.lock', '.github/workflows/ci.yml') }}
           restore-keys: ci-v2-${{ matrix.platform }}-${{ env.RUST_TOOLCHAIN }}-zig${{ env.ZIG_VERSION }}-
+      - name: Measure restored Linux cache
+        if: runner.os == 'Linux' && steps.cache.outputs.cache-hit != ''
+        continue-on-error: true
+        run: python3 scripts/ci_cache_report.py
       - name: Linux build dependencies
         if: runner.os == 'Linux'
         # A stuck package mirror fails here in minutes, not at the job's limit.
