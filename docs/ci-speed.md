@@ -1,75 +1,114 @@
-# Linux desktop CI cache
+# Desktop CI: measuring the Linux split
 
-**Decision:** measure before pruning. The reported 1–3 minute restore is for
-an archive, not necessarily Rust recompilation. `scripts/ci-sources` runs
-*after* extraction, also serves release builds, and can't reduce transfer
-size. Changing its timestamp rules risks missing rebuilds. The diagnostic
-below does not restore, touch, save or invalidate anything.
+## Measured baseline (before the split)
 
-## Evidence
+- Run `52402030839`: Linux **484s** and Windows **222s**, both green.
+  macOS never acquired a runner. That's a scheduling gap, not a test result
+  or a full desktop timing.
+- Linux restored a **4421 MiB** archive. Uncompressed regular files in
+  `target/debug` and `target/gpui-base-test` accounted for **16.7 GB** and
+  **3.87 GB** respectively. The archive also included other target files and
+  Cargo downloads. Don't infer compressed shares or restore times from these
+  decimal GB figures.
+- Run `52400985731`: Linux **484s**, including 129s restore, 148s build
+  (both suites), 87s app/shell tests and 58s GPUI/docs. Docs overlapped
+  GPUI; the last step isn't 58s of guaranteed savings.
+- At `f829359`, `Cargo.lock` and `scripts/gpui-base.Cargo.lock` had 966 and
+  812 distinct external `(name, version, source)` tuples; **788 overlap**.
+  That includes optional and non-Linux packages. Separate target roots can't
+  reuse each other's compiled artifacts, but lockfile overlap alone doesn't
+  prove duplicate builds.
 
-- At `f829359`, the app and GPUI test lockfiles contain 966 and 812 distinct
-  external `(name, version, source)` tuples respectively; **788 overlap**.
-  Count the `[[package]]` entries with a `source` in `Cargo.lock` and
-  `scripts/gpui-base.Cargo.lock` and intersect those sets. This includes
-  other platforms and optional dependencies, not 788 proven duplicate builds.
-- The app uses `target/debug`; `scripts/test-base` explicitly selects
-  `target/gpui-base-test`. Even identical dependencies cannot reuse artifacts
-  across these roots. Within each root, the test invocation after `--no-run`
-  can reuse artifacts; counting Cargo invocations alone overstates rebuilds.
-- The Linux cache includes **both** roots plus the rest of `target`, registry
-  index, crate archives and Git databases. Local macOS sample: 55,959,577,
-  214,761,273 and 781,005,188 bytes respectively for the three Cargo home
-  paths. This is a shared developer cache, not a Linux CI size estimate.
-  The clean worktree had no target or source note and 1,867 indexed files
-  with Ghostty uninitialized. No remote timings, Rust builds or speedups
-  were measured.
+## What to compare
 
-## Read-only probe
+The split puts locked GPUI builds and tests on a parallel hosted Linux job.
+The app job retains herdr-shell and CLI docs. Each job needs its own target
+subtree and matching `target/.ci-sources` note. Never borrow another job's
+note: `scripts/ci-sources` adjusts freshness **after** extraction, not transfer
+size. Cargo registry index, crate archives and Git databases may be duplicated.
+Only trusted master pushes seed build caches on misses. Expect cold PRs until
+master seeds each new namespace; a compatible fallback isn't an exact hit.
+Don't restore the old combined archive twice to hide that cost.
 
-On a clean checkout with the CI submodules initialized, run after cache
-extraction **before recording a new note** and again after compilation:
+**Projections, not results:** moving GPUI off the app path should reduce the
+app restore and compile load. Even subtracting 58s alone leaves 426s. Windows
+also exceeds 180s. Three minutes is a stretch goal, not a gate. Use existing
+run logs, not extra paid runs, to track these guardrails:
+
+- Compare cold, fallback and exact hits separately, including source-only and
+  dependency changes. Compare medians over at least three similar runs when
+  available. Record queue time separately from execution; track the slowest
+  required path through aggregation, not the sum of parallel job durations.
+- For each Linux job record archive MiB, restore, setup, build, tests/docs and
+  save seconds. Investigate warm app restores still near 129s, combined
+  archive sizes above 4421 MiB, frequent eviction or growing total runner
+  minutes. Check shared downloads and rebuild counts before pruning anything.
+- A provisional **180s** warm execution budget per parallel leg is 30s setup
+  and restore, 50s build, 90s tests and 10s other overhead. Report misses;
+  don't cut suites, change timeouts, spend money or relax runner restrictions.
+  A missing platform is never green.
+
+## Offline read-only probe
 
 ```sh
-python3 scripts/ci_cache_report.py
+python3 -B scripts/ci_cache_report.py
 python3 -B -m unittest discover -s scripts -p test_ci_cache_report.py
 ```
 
-`bytes` counts regular file lengths once per inode, skipping symlinks;
-`target` means the remainder after the two named subtrees. Empty or absent
-paths are omitted. These are not compressed bytes. `sources` compares the
-recursive Git index with `target/.ci-sources`, not unstaged edits or Cargo
-fingerprints. An uninitialized submodule omits its files. No note means
-unknown freshness, not a hit.
+Use an existing checkout after extraction **before recording a new note**
+for freshness, or after compilation for sizes. No build or restore is needed.
+The probe reads metadata, the index, the note and any supplied logs. It
+neither hashes artifact contents nor changes files or caches.
 
-For a future controlled Linux comparison, capture stdout from each existing
-`--no-run` invocation with `--message-format=json` added, keeping stderr and
-exit status intact. Pass the separate JSONL files to the probe, e.g.
-`python3 scripts/ci_cache_report.py app.jsonl base.jsonl`. It counts Cargo
-`compiler-artifact` events by `fresh`, not unique crates or CPU time. Compare
-cold, exact, source-only and dependency-change restores on equivalent hosted
-runners. Record archive bytes and restore seconds from the cache action,
-then compile and test seconds separately. Compare median end-to-end time;
-smaller archives can cost more in recompilation.
+- `bytes` is the old combined view: regular file lengths once per inode,
+  skipping symlinks. `target` means everything outside the two named subtrees
+  under `target/`, including the note. Cross-tree hard links are charged to
+  the first path seen here.
+- `split_bytes.app` measures `target/debug`; `gpui` measures
+  `target/gpui-base-test`. `cargo` covers `~/.cargo/registry/index`,
+  `~/.cargo/registry/cache` and `~/.cargo/git/db`; `note` measures the source
+  note if present. Each `*_with_cargo_and_note` models one archive from the
+  available files, counting hard links once within that archive. `both_jobs`
+  sums both estimates, charging shared inputs twice. `overlap` is the extra
+  copy: Cargo, note and any cross-tree hard links, not identical content in
+  separate files. These are uncompressed estimates, not predictions of
+  independent jobs' download sets. Absent
+  targets and their estimates are omitted. For separate runners compare the
+  two individual reports rather than treating a missing tree as zero.
+- `sources` compares the recursive Git index with the note, not unstaged edits
+  or Cargo fingerprints. Uninitialized submodules omit their files. No note
+  means unknown freshness, not a hit.
+- With existing `--message-format=json` stdout logs from the two `--no-run`
+  builds, use `python3 -B scripts/ci_cache_report.py app.jsonl base.jsonl`.
+  `artifacts` counts fresh/rebuilt `compiler-artifact` events per log. With
+  exactly two logs `package_ids` counts distinct IDs in the first, second and
+  both, including fresh artifacts. Features and profiles can differ; shared
+  IDs don't imply interchangeable binaries, identical bytes or CPU savings.
 
-## Proposed experiment, not enabled
+## Reviewed Mac: offline owner checklist
 
-1. Split Linux download paths (`~/.cargo/registry/{index,cache}` and
-   `~/.cargo/git/db`) from compiled outputs. Key downloads by a separate
-   namespace, platform, toolchain and both lockfiles so a vendor edit doesn't
-   require another copy. Check whether the extra archive overhead pays off.
-2. Trial a new Linux-only target namespace with `target/debug`,
-   `target/gpui-base-test/debug` and `target/.ci-sources` **together**.
-   First confirm no other needed build outputs are excluded; the GPUI test
-   workspace is regenerated. Keep platform, Rust, Zig, build config/profile,
-   source-note format and cache layout in the compatibility prefix. Hash the
-   current dependency inputs, including vendor, submodule revision, crates
-   and lockfiles, in the suffix. Allow fallback only within that prefix.
-   Never mix notes from another build or drop vendored artifacts blindly.
-3. Independently compare sequential builds sharing a target directory if
-   artifact counts warrant it. Features, profiles and path identities may
-   differ. Check both locked suites and rebuild behavior before adoption.
+The existing `MEGAMIND_REVIEWED_MAC` path is an exception for one reviewed
+pair, not a way to bypass unavailable hosted capacity. **Review only**: no
+variable edits, runner changes, workflow dispatches, retries or spending.
 
-Retain trusted master-push-only writes on misses, no self-hosted cache
-access, no PR writes, and separate release keys. No workflow changes are
-needed for the local probe.
+1. From already available event metadata require `pull_request` in
+   `GabrielMendonca1/megamind-app`, the same head repository, and both actor
+   and PR author equal to owner `GabrielMendonca1`. Reject forks, bots,
+   untrusted contributions and missing or ambiguous evidence. Owner identity
+   alone isn't code review.
+2. Record the full 40-hex event `base.sha` and `head.sha` in that order.
+   With existing trusted local Git objects, verify both commit IDs and the
+   event's synthetic merge commit and parents (base then head). Inspect the
+   entire PR and actual merged tree, including workflows, pinned actions,
+   dependencies, submodules, build scripts, tests and native screenshot code.
+   Don't check out or execute PR code on the packaging Mac. Stop if any
+   input can't be verified or trusted.
+3. Compare the literal candidate `BASE_SHA:HEAD_SHA` with the reviewed pair
+   and latest available event evidence. No branch names, abbreviations or
+   wildcards. Any base or head movement invalidates review; start over. The
+   owner must separately authorize any live use and retire the pin afterward.
+   A pin doesn't itself trigger CI or prove a runner is available.
+4. Preserve the exact workflow gate, isolated app homes and test temp paths,
+   no self-hosted build-cache restore/save, full macOS tests and native pixels.
+   Profile isolation is not a sandbox. Otherwise stay hosted and report the
+   required check as pending or unsuccessful; never substitute a Linux pass.

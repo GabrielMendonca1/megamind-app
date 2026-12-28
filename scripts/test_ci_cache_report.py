@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
-from ci_cache_report import artifact_counts, cache_bytes, source_delta
+from ci_cache_report import artifact_counts, artifact_report, cache_bytes, cache_sizes, source_delta
 
 
 class CacheReportTests(unittest.TestCase):
@@ -59,6 +59,56 @@ class CacheReportTests(unittest.TestCase):
         self.assertEqual(cache_bytes(self.root, cargo), {
             'target/debug': 3, 'target/gpui-base-test': 3, 'target': 3,
             'registry/index': 3, 'registry/cache': 3, 'git/db': 3})
+
+    def test_split_counts_shared_inputs_per_job_but_not_other_target_files(self):
+        target = self.root / 'target'
+        cargo = self.root / '.cargo'
+        app = target / 'debug/deps'
+        base = target / 'gpui-base-test/debug/deps'
+        for path in (app, base, cargo / 'registry/cache', cargo / 'git/db'):
+            path.mkdir(parents=True)
+        (app / 'lib').write_bytes(b'app')
+        (app / 'alias').hardlink_to(app / 'lib')
+        (base / 'alias').hardlink_to(app / 'lib')
+        (base / 'lib').write_bytes(b'base')
+        (target / '.ci-sources').write_bytes(b'note')
+        (target / 'unrelated').write_bytes(b'ignore')
+        (cargo / 'registry/cache/item').write_bytes(b'crate')
+        (cargo / 'git/db/item').write_bytes(b'git')
+        report = cache_sizes(self.root, cargo)
+        self.assertEqual(sum(report['bytes'].values()), 25)
+        self.assertEqual(report['split_bytes'], {
+            'app': 3, 'gpui': 7, 'cargo': 8, 'note': 4,
+            'app_with_cargo_and_note': 15, 'gpui_with_cargo_and_note': 19,
+            'both_jobs': 34, 'overlap': 15})
+
+    def test_partial_restore_does_not_project_missing_job_or_follow_symlinks(self):
+        target = self.root / 'target'
+        cargo = self.root / '.cargo'
+        self.assertEqual(cache_sizes(self.root, cargo)['split_bytes'], {'cargo': 0})
+        app = target / 'debug'
+        app.mkdir(parents=True)
+        (app / 'item').write_bytes(b'app')
+        (app / 'cycle').symlink_to(target)
+        (target / '.ci-sources').symlink_to(app / 'item')
+        (target / 'gpui-base-test').symlink_to(app)
+        (target / 'registry/cache').mkdir(parents=True)
+        (target / 'registry/cache/item').write_bytes(b'ignore')
+        cargo.symlink_to(target)
+        self.assertEqual(cache_sizes(self.root, cargo)['split_bytes'], {
+            'cargo': 0, 'app': 3, 'app_with_cargo_and_note': 3})
+
+    def test_package_overlap_counts_distinct_ids_not_events(self):
+        app = self.root / 'app.jsonl'
+        base = self.root / 'base.jsonl'
+        common = '{"reason":"compiler-artifact","fresh":true,"package_id":"a@1"}\n'
+        app.write_text(common * 2 + common.replace('a@1', 'b@1'))
+        base.write_text(common.replace('true', 'false') + common.replace('a@1', 'b@2'))
+        report = artifact_report([app, base])
+        self.assertEqual(report['package_ids'], {'first': 2, 'second': 2, 'both': 1})
+        self.assertEqual(report['artifacts'][str(app)], {'fresh': 3, 'rebuilt': 0})
+        self.assertEqual(report['artifacts'][str(base)], {'fresh': 1, 'rebuilt': 1})
+        self.assertNotIn('package_ids', artifact_report([base]))
 
     def test_cargo_messages(self):
         log = self.root / 'build.jsonl'
