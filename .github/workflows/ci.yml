@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
       - name: Verify Megamind mods and account isolation
@@ -61,7 +61,33 @@ jobs:
           manifest-path: target/gpui-base-test-ws/Cargo.toml
           rust-version: ${{ env.RUST_TOOLCHAIN }}
 
+  scripts:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check release packaging
+        run: python3 -m unittest discover -s scripts -p test_distribution.py
+      - name: Install Bun
+        shell: bash
+        run: |
+          curl -fsSL https://bun.sh/install | bash -s "bun-v1.4.4"
+          echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+      - name: Test Bun scripts
+        run: |
+          bun install --frozen-lockfile
+          bun run test:scripts
+      - name: Test documentation checker
+        run: bun test scripts/docs.test.ts
+
   platform-tests:
+    # GitHub merges non-empty matrix outputs. Each leg writes its own key.
+    outputs:
+      linux: ${{ steps.completed.outputs.linux-x86_64 }}
+      macos: ${{ steps.completed.outputs.macos-aarch64 }}
+      windows: ${{ steps.completed.outputs.windows-x86_64 }}
     strategy:
       fail-fast: false
       matrix:
@@ -203,33 +229,39 @@ jobs:
             --config 'profile.dev.package."*".opt-level=0' \
             --config 'profile.dev.package.herdr-shell.opt-level=0' \
             --test shot_pixels
-      - name: Test vendored gpui-base
-        if: matrix.platform == 'linux-x86_64'
-        run: bash scripts/test-base --no-opt -- --test-threads 4
-      - name: Check release packaging
-        if: matrix.platform == 'linux-x86_64'
-        run: python3 -m unittest discover -s scripts -p test_distribution.py
-      - name: Install Bun
+      # The CLI reference check needs the Linux binary, not node_modules.
+      # Overlap it and Bun setup with GPUI tests, never two Cargo invocations.
+      - name: Test vendored gpui-base and check CLI documentation
         if: matrix.platform == 'linux-x86_64'
         run: |
-          curl -fsSL https://bun.sh/install | bash -s "bun-v1.4.4"
-          echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
-      - name: Test Bun scripts
-        if: matrix.platform == 'linux-x86_64'
-        run: |
-          bun install --frozen-lockfile
-          bun run test:scripts
-      - name: Check documentation
-        if: matrix.platform == 'linux-x86_64'
-        run: |
-          bun test scripts/docs.test.ts
-          bun scripts/docs.ts check
+          (
+            curl -fsSL https://bun.sh/install | bash -s "bun-v1.4.4"
+            "$HOME/.bun/bin/bun" scripts/docs.ts check
+          ) &
+          docs=$!
+          status=0
+          bash scripts/test-base --no-opt -- --test-threads 4 || status=$?
+          wait "$docs" || status=$?
+          exit "$status"
+      - id: completed
+        run: echo "${{ matrix.platform }}=success" >> "$GITHUB_OUTPUT"
 
-  # Keep the required check name stable while requiring every platform and the dependency check.
+  # Keep the required check name stable. Explicitly require every matrix leg,
+  # even if a missing leg isn't reflected in the combined matrix result.
   test:
-    needs: [platform-tests, dependencies]
+    needs: [platform-tests, dependencies, scripts]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - run: '[ "${{ needs.platform-tests.result }}" = success ] && [ "${{ needs.dependencies.result }}" = success ]'
+      - env:
+          PLATFORMS: ${{ needs.platform-tests.result }}
+          LINUX: ${{ needs.platform-tests.outputs.linux }}
+          MACOS: ${{ needs.platform-tests.outputs.macos }}
+          WINDOWS: ${{ needs.platform-tests.outputs.windows }}
+          DEPENDENCIES: ${{ needs.dependencies.result }}
+          SCRIPTS: ${{ needs.scripts.result }}
+        run: |
+          for result in "$PLATFORMS" "$LINUX" "$MACOS" "$WINDOWS" "$DEPENDENCIES" "$SCRIPTS"; do
+            [ "$result" = success ] || exit 1
+          done
