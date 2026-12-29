@@ -28,16 +28,19 @@ export const layout = () => host.layout ?? ({ id: "root", children: [{ id: "mega
 export const spaces = () => host.spaces ?? [];
 export const machines = () => [];
 export const layoutOptions = () => ({});
-export const hc = async () => ({ code: 1 });
+export const hc = async args => host.hc?.(args) ?? { code: 1 };
+export const settings = () => host.settings ?? {};
+export const nextCommand = () => new Promise(() => {});
+export const pickFiles = async () => host.pickFiles?.() ?? null;
 export const watchFolder = () => {};
 export const notify = (n) => { (host.notes ??= []).push(n); return "n" + host.notes.length; };
 export const agents = () => [];
-export const panes = () => [];
+export const panes = () => host.panes ?? [];
 export const pickFolder = async () => null;
 export const keys = () => [];
 export const updates = () => ({});
-export const terminals = () => [];
-export const focused = () => null;
+export const terminals = () => host.terminals ?? [];
+export const focused = () => host.focused ?? null;
 export const setAgentOrder = () => {};
 
 export async function launchWorkspace(args, record) {

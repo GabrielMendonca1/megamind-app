@@ -195,6 +195,10 @@ export default class MegamindChat extends View {
     return h_flex().h(props()?.desk ? 34 : 46).flex_none().pl(back ? 8 : 14).pr(8).gap(8).items_center()
       .child(back ? icon("mm-back", "chevron-left", back) : svg(ICON("chat")).size(15).text_color(t.muted))
       .child(div().flex_none().max_w(170).truncate().font_semibold().child(title)).child(text(12, t.muted, sub).flex_1().min_w(0).truncate())
+      .when(!back, el => el.child(stop(h_flex().id("mm-terminal-work").role("button").accessibility_label("Open Work")
+        .tooltip("Open mm work in this space").items_center().gap(5).px(6).h(24).rounded(5).cursor_pointer()
+        .text_color(t.accent).hover(s => s.bg(t.hover)).on_click(() => run("mm-terminal.work"))
+        .child(svg(ICON("terminal")).size(14)).child("Work"))))
       .child(icon("mm-space-x", "panel-right", () => run("layout.hide", { id: props()?.panel ?? "space-side" })));
   }
 

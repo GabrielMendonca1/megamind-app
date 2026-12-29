@@ -82,6 +82,9 @@ dessa instância e não tenta localizá-la ou encerrá-la na inicialização.
 | `defaults/mods/sheet-side/spaces.js`, `megamind/mods/mm-space/work.js` | **Work** consulta a atividade autorizada do space em memória. Não usa o quadro do projeto nem persiste metas e tarefas. |
 | `megamind/mods/mm-space/board.js`, `board-view.js` | quadro da empresa (`company_board_v1` no `mm` e na empresa; sem os dois, some): Open, Taken, Done e Notes, com página por post, aberto pela linha **Board** do painel Megamind ou pela paleta. Lê e escreve só pelo proxy do `mm`, em memória; o evento `board` avisa pela área compartilhada `mm.board`. Testes: `dev/board.check.mjs`, dentro de `scripts/megamind-regression.mjs` |
 | `crates/herdr-shell/src/engine/quickjs/standard/fetch.rs` | One shared HTTP client for every mod `fetch()`. Building one per request reloaded all macOS root certificates and kept `trustd` busy. Cherry-pick of upstream [#1500](https://github.com/herdrdev/herdr-app/pull/1500); drop this row once upstream merges it |
+| `megamind/mods/mm-terminal`, `megamind/mods/mm-space/main.js`, `defaults/layouts/{main,megamind}.json`, `docs/mm-terminal.md` | Work button and palette commands open an independent `hc` terminal in the current local space. A zero-width listener stays available with the panel hidden. No TUI, account data or approval logic in Desktop. |
+| `defaults/keys*.json`, `src/keys.rs`, `src/keys/shipped/mm-0.6.1-keys*.json`, `src/mods/render_tests.rs` | Work shortcut. Only the native key loader can recognize untouched 0.6.1 key files on upgrade. Register the two exact originals and the mod command in the shipped-key test; no new Rust logic. |
+| `.github/workflows/ci.yml`, `megamind/mods/mm-onboard/dev/herdr-shim.mjs` | Run the terminal mod tests with the existing fake host. |
 
 ## Marca do Desktop
 
