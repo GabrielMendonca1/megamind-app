@@ -19,8 +19,7 @@ const DEFAULT_FONT = "JetBrains Mono";
 const DEFAULT_UI_FONT = "Geist";
 
 // Keep the installed library intact (including personal themes and old defaults).
-const featured = new Set(["mm-carbon", "megamind-dark", "mm-aurora", "mm-iris",
-  "mm-dune", "megamind-light", "mm-lilac", "mm-sakura"]);
+const featured = new Set(["megamind-dark", "mm-carbon", "megamind-light", "mm-dune"]);
 
 export const lookPage = {
   initLook() {
@@ -372,7 +371,7 @@ export const lookPage = {
             );
         })))
       .when(picks.length > 0 && all.length > picks.length, el => el.child(
-        this.button(t, `st-themes-${key}`, expanded ? "Show fewer" : `Show all (${all.length})`, (_e, cx) => {
+        this.button(t, `st-themes-${key}`, expanded ? "Show fewer" : `Show yours (${all.length - picks.length})`, (_e, cx) => {
           this.allThemes = { ...this.allThemes, [key]: !expanded };
           cx.notify();
         }).self_start()));
@@ -410,7 +409,7 @@ export const lookPage = {
     const q = this.filter.toLowerCase();
     const matches = fonts().filter((f) => f.toLowerCase().includes(q)).slice(0, 200);
     const choose = (name, cx) => {
-      this.change((p) => {
+      this.changeText((p) => {
         if (name === null) delete p[which];
         else p[which] = name;
       }, cx, which);
@@ -469,13 +468,25 @@ export const lookPage = {
     const available = layouts();
     const active = shared("layout");
     const library = themes().filter(x => x.name === active || !available.includes(x.name));
-    const p = this.person;
+    // Megamind's own terminal text comes from a layout option, which would hide any edit made
+    // here. So show what is on screen, and let the first edit keep it as the person's own.
+    const styled = active === "megamind" && layoutOptions().terminal_style === "megamind";
+    const round2 = (n) => Math.round(n * 100) / 100;
+    const preset = styled ? { font: s.font_family, font_size: round2(s.font_size), font_weight: s.font_weight, terminal_line_height: round2(s.terminal_line_height) } : {};
+    const p = { ...this.person, ...preset };
+    const change = this.changeText = (edit, cx, key) => this.change((q) => {
+      if (Object.hasOwn(preset, key)) {
+        Object.assign(q, preset);
+        q.layouts = { ...q.layouts, megamind: { ...q.layouts?.megamind, terminal_style: "own" } };
+      }
+      edit(q);
+    }, cx, key);
     const override = "This layout overrides your saved value.";
     // Numbers come back from the host as 32-bit floats: 1.1 reads as 1.100000023841858.
     const same = (a, b) => (typeof a === "number" && typeof b === "number" ? Math.abs(a - b) < 1e-4 : a === b);
     const own = (key, composed, def) => !same(p[key] ?? def, composed);
-    const size = (key, value, d, cx) => this.change((q) => (q[key] = Math.max(8, Math.min(32, (q[key] ?? value) + d))), cx, key);
-    const step = (key, value, d, lo, hi, cx) => this.change((q) => (q[key] = Math.round(Math.max(lo, Math.min(hi, (q[key] ?? value) + d)) * 100) / 100), cx, key);
+    const size = (key, value, d, cx) => change((q) => (q[key] = Math.max(8, Math.min(32, (q[key] ?? value) + d))), cx, key);
+    const step = (key, value, d, lo, hi, cx) => change((q) => (q[key] = Math.round(Math.max(lo, Math.min(hi, (q[key] ?? value) + d)) * 100) / 100), cx, key);
     const fontRow = (which, sizeKey, title, family, def, sizeNow) =>
       this.row(
         t,
@@ -518,7 +529,7 @@ export const lookPage = {
         ["terminal_cell_width", "Terminal cell width", 0.8, 2, 0.05],
         ["terminal_scroll_speed", "Terminal scroll speed", 0.1, 5, 0.1],
       ].map(([key, title, min, max, step]) => {
-        const by = (d) => (_e, cx) => this.change((q) => (q[key] = Math.max(min, Math.min(max, Math.round(Math.round(((q[key] ?? 1) + d) / step) * step * 100) / 100))), cx, key);
+        const by = (d) => (_e, cx) => change((q) => (q[key] = Math.max(min, Math.min(max, Math.round(Math.round(((q[key] ?? 1) + d) / step) * step * 100) / 100))), cx, key);
         return this.row(
           t, title,
           own(key, s[key], 1) ? override : null,

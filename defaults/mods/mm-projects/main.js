@@ -293,7 +293,7 @@ export default class MegamindProjects extends View {
       closeOverlay(props().overlay);
     }
     const target = project.personal ? { folder: project.folder } : { company: this.company, project: project.id };
-    openOverlay({ mod: "mm-new-space", kind: "dialog", width: 500, height: 540, props: target });
+    openOverlay({ mod: "mm-new-space", kind: "dialog", width: 680, height: 500, props: target });
   }
 
   // One pass over the window per render: each project's space and agents, the unlinked spaces,

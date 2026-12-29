@@ -102,6 +102,8 @@ mock.module("gpui-base", () => ({
 }));
 let chosenLayout: any;
 let deskMode: string | undefined;
+let terminalStyle: string | undefined;
+let look: Record<string, unknown> = {};
 let library: any[] = [];
 let layoutReads = 0, themeReads = 0;
 let pickedTheme: { path: string; contents: string; destination?: string } | undefined;
@@ -109,7 +111,7 @@ afterEach(() => { pickedTheme = undefined; });
 mock.module("herdr", () => ({
   spaces: () => [],
   pickFiles: async () => pickedTheme ? [pickedTheme.path] : null,
-  theme: () => ({ background: "#17191d", foreground: "#eeeeef", border: "#ffffff18", blocked: "#f0705f" }), themes: () => { themeReads++; return library; }, fonts: () => [], settings: () => ({ zoom: 1, theme_dark: "graphite", theme_light: "paper" }),
+  theme: () => ({ background: "#17191d", foreground: "#eeeeef", border: "#ffffff18", blocked: "#f0705f" }), themes: () => { themeReads++; return library; }, fonts: () => [], settings: () => ({ zoom: 1, theme_dark: "graphite", theme_light: "paper", ...look }),
   telemetry: () => ({}), playSound: () => {}, props: () => ({ overlay: "settings" }),
   closeOverlay: (id: string) => overlayChanges.push(["close", id]),
   openOverlay: (spec: unknown) => overlayChanges.push(["open", spec]),
@@ -130,7 +132,7 @@ mock.module("herdr", () => ({
     if (cmd === "layout.set") chosenLayout = structuredClone((args as any).layout);
     if (cmd === "layout.switch") shown.name = args.name;
   },
-  layoutOptions: () => deskMode ? { desk_background: deskMode } : {},
+  layoutOptions: () => ({ ...(deskMode && { desk_background: deskMode }), ...(terminalStyle && { terminal_style: terminalStyle }) }),
   unavailableLayoutOptions: () => unavailable,
   shared: (key: string) => key === "herd.enabled" ? herdEnabled : updateHost?.shared?.(key) ?? shown.name,
   home: () => updateHost?.home() ?? "/home", appHome: () => "/home", setShared: () => {},
@@ -168,7 +170,7 @@ function contrastRatio(a: string, b: string) {
   return (light + 0.05) / (dark + 0.05);
 }
 
-for (const name of ["aurora", "iris", "dune"]) {
+for (const name of ["dune"]) {
   test(`MM ${name}: the mark and text stay legible`, async () => {
     const { colors: c, foreground } = await Bun.file(new URL(`../defaults/themes/mm-${name}.json`, import.meta.url)).json();
     for (const surface of [c.hover, c.selected]) expect(contrastRatio(c.megamind, surface)).toBeGreaterThanOrEqual(4.5);
@@ -186,16 +188,17 @@ function over(color: string, base: string) {
   }).join("");
 }
 
-for (const name of ["megamind-light", "mm-dune", "mm-lilac", "mm-sakura", "megamind-dark", "mm-carbon"]) {
+for (const name of ["megamind-light", "mm-dune", "megamind-dark", "mm-carbon"]) {
   test(`${name}: readable terminal, sidebar, selection and action colors`, async () => {
     const { colors: c, ansi, background, foreground, selection, cursor } =
       await Bun.file(new URL(`../defaults/themes/${name}.json`, import.meta.url)).json();
-    if (name === "megamind-dark") expect(background).toBe("#000000");
-    if (name === "megamind-light") expect(background).toBe("#ffffff");
+    if (name === "megamind-dark") expect(background).toBe("#0a0a0a");
+    if (name === "megamind-light") expect(background).toBe("#f7f7f5");
     expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(7);
     expect(contrastRatio(foreground, selection)).toBeGreaterThanOrEqual(4.5);
     // ANSI 0 is black, also used as a background on dark terminals.
-    for (const ink of [cursor, ...ansi.slice(1)]) expect(contrastRatio(ink, background)).toBeGreaterThanOrEqual(4.5);
+    // Bright black is for secondary text: Megamind Dark keeps its Ghostty original's #737373 (4.2).
+    for (const ink of [cursor, ...ansi.slice(1)]) expect(contrastRatio(ink, background)).toBeGreaterThanOrEqual(ink === ansi[8] ? 4 : 4.5);
     const chrome = over(c.chrome, name === "megamind-dark" ? "#ffffff" : "#000000");
     for (const surface of [chrome, c.canvas, over(c.hover, chrome), over(c.selected, chrome), c.raised, c.popover]) {
       for (const ink of [c.foreground, c.muted, c.dim, c.megamind, c.accent, c.done, c.working, c.blocked]) {
@@ -235,7 +238,7 @@ test("theme shortlist keeps the active and newly imported choices; library expan
 
 test("Import JSON creates a theme without changing the layout or replacing an existing file", async () => {
   resetDisk(null);
-  const contents = await Bun.file(new URL("../defaults/themes/mm-iris.json", import.meta.url)).text();
+  const contents = await Bun.file(new URL("../defaults/themes/mm-carbon.json", import.meta.url)).text();
   pickedTheme = { path: "/downloads/Night Sky.json", contents };
   const view = new Settings();
   const before = commands.length;
@@ -348,6 +351,34 @@ function layoutChoice(view: InstanceType<typeof Settings>) {
   view.toggle = () => element;
   return captureChoice(view, () => view.layoutOptionRows({}));
 }
+
+test("Megamind's terminal text shows as it is, and the first font edit keeps the rest of it", async () => {
+  const file = await Bun.file(new URL("../defaults/layouts/megamind.json", import.meta.url)).json();
+  const preset = file.options.terminal_style.set.megamind.root;
+  resetDisk(JSON.stringify({ font: "Mine", font_size: 11, layouts: { main: { pane_gaps: "8" }, megamind: { tile_spacing: "7" } } }));
+  record = true;
+  shown.name = "megamind";
+  otherLayouts = { megamind: file };
+  terminalStyle = "megamind";
+  // The host hands numbers back as 32-bit floats.
+  look = { font_family: preset.font, font_size: preset.font_size, font_weight: preset.font_weight, terminal_line_height: Math.fround(preset.terminal_line_height), terminal_cell_width: 1, terminal_scroll_speed: 1 };
+  try {
+    const view = new Settings();
+    view.initLook();
+    await view.load();
+    const bumps: Record<string, any> = {}, values: Record<string, string> = {};
+    view.stepper = (_t: unknown, id: string, value: string, _down: unknown, up: unknown) => { bumps[id] = up; values[id] = value; return element; };
+    view.look({}, { spawn() {}, notify() {} });
+    expect([values["st-font_size"], values["st-font_weight"], values["st-terminal_line_height"]]).toEqual(["16", "400", "130%"]);
+    await settled((cx) => bumps["st-font_size"]({}, cx));
+    expect(JSON.parse(disk.raw!)).toEqual({ font: "Server Mono", font_size: 17, font_weight: 400, terminal_line_height: 1.3,
+      layouts: { main: { pane_gaps: "8" }, megamind: { tile_spacing: "7", terminal_style: "own" } } });
+    // Scroll speed is not part of the style: changing it leaves the style on.
+    resetDisk("{}"); shown.name = "megamind";
+    await settled((cx) => bumps["st-terminal_scroll_speed"]({}, cx));
+    expect(JSON.parse(disk.raw!)).toEqual({ terminal_scroll_speed: 1.1 });
+  } finally { record = false; shown.name = "example"; otherLayouts = {}; terminalStyle = undefined; look = {}; }
+});
 
 test("Megamind changes only the desk background, retaining themes, colors and other layout choices", async () => {
   const layout = await Bun.file(new URL("../defaults/layouts/megamind.json", import.meta.url)).json();

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { starterTheme, themeFile } from "../defaults/frame/settings/pages/theme-import.js";
 
 const source = (name: string) => Bun.file(new URL(`../defaults/themes/${name}.json`, import.meta.url)).text();
-for (const n of ["mm-iris", "mm-aurora", "mm-dune", "megamind-light", "mm-lilac", "mm-sakura", "megamind-dark", "mm-carbon"]) {
+for (const n of ["mm-dune", "megamind-light", "megamind-dark", "mm-carbon"]) {
   test(`import a copy of ${n} without changing its colors`, async () => {
     const text = await source(n);
     const copy = themeFile(`C:\\Downloads\\My ${n}.json`, text, []);
@@ -11,7 +11,7 @@ for (const n of ["mm-iris", "mm-aurora", "mm-dune", "megamind-light", "mm-lilac"
   });
 }
 test("reject malformed themes, path traversal and name collisions", async () => {
-  const text = await source("mm-iris");
+  const text = await source("mm-carbon");
   for (const path of ["..json", "../../.json", "x.js", "CON.json", "Graphite.json", "MAIN.json"]) {
     expect(() => themeFile(path, text, ["graphite", "main"])).toThrow();
   }

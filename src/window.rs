@@ -194,14 +194,14 @@ fn layout_path(name: &str) -> PathBuf {
 
 /// Layout names on disk, in order: main first, then the rest alphabetically.
 /// A layout whose mods are gone (Zen after the update) isn't offered;
-/// `layout.switch {name}` still reaches it.
+/// `layout.switch {name}` still reaches it. Same for the two Megamind leaves out (FORK.md).
 pub(crate) fn layout_names() -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(file("layouts"))
         .into_iter()
         .flatten()
         .flatten()
         .filter_map(|e| e.file_name().to_str()?.strip_suffix(".json").map(str::to_owned))
-        .filter(|n| missing_mods(n).is_empty())
+        .filter(|n| !["terminals", "win98"].contains(&n.as_str()) && missing_mods(n).is_empty())
         .collect();
     names.sort_by_key(|n| (n != "main", n.clone()));
     names

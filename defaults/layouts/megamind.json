@@ -5,12 +5,29 @@
   "preview": "mods/mm-desk/preview.svg",
   "titlebar": "none",
   "traffic_lights": [12, 8],
-  "theme": {"light": "mm-dune", "dark": "mm-carbon"},
-  "font_size": 13,
+  "theme": {"light": "megamind-light", "dark": "megamind-dark"},
   "ui_font": "Geist Mono",
   "terminal_padding": [12, 12],
   "resizable": false,
   "options": {
+    "terminal_style": {
+      "kind": "choice",
+      "label": "Terminal text",
+      "description": "Megamind: Server Mono 16 with open lines and wide margins. Changing a terminal font setting below switches to Yours.",
+      "default": "megamind",
+      "choices": [{"value": "megamind", "label": "Megamind"}, {"value": "own", "label": "Yours"}],
+      "set": {
+        "megamind": {
+          "root": {
+            "font": "Server Mono",
+            "font_size": 16,
+            "font_weight": 400,
+            "terminal_line_height": 1.3,
+            "terminal_padding": [24, 24]
+          }
+        }
+      }
+    },
     "desk_background": {
       "kind": "choice",
       "label": "Background",
@@ -74,8 +91,8 @@
       "kind": "choice",
       "label": "Space marks",
       "description": "How spaces are marked in the sidebar.",
-      "default": "color",
-      "choices": [{"value": "color", "label": "Color"}, {"value": "letter", "label": "Letter"}]
+      "default": "number",
+      "choices": [{"value": "number", "label": "Number"}, {"value": "color", "label": "Color"}, {"value": "letter", "label": "Letter"}]
     },
     "helpers": {
       "kind": "choice",
@@ -127,7 +144,7 @@
         {
           "id": "sidebar",
           "type": "column",
-          "size": {"px": 260},
+          "size": {"px": 243},
           "min": 218,
           "max": 480,
           "resizable": false,
@@ -141,8 +158,7 @@
                   "id": "spaces",
                   "size": {"weight": 1},
                   "content": {"mod": "sheet-side", "props": {"part": "spaces", "desk": true}},
-                  "background": {"gradient": ["raised", "chrome"], "angle": 154},
-                  "shadow": "sm",
+                  "background": "chrome",
                   "border": {"width": 2, "color": "border"},
                   "min": 74
                 },
@@ -152,8 +168,7 @@
                   "min": 40,
                   "size": {"weight": 1},
                   "content": {"mod": "sheet-side", "props": {"part": "agents", "desk": true}},
-                  "background": {"gradient": ["raised", "chrome"], "angle": 154},
-                  "shadow": "sm",
+                  "background": "chrome",
                   "border": {"width": 2, "color": "border"}
                 }
               ],
@@ -163,10 +178,9 @@
             {
               "id": "sidebar-footer",
               "type": "block",
-              "size": {"px": 76},
+              "size": {"px": 84},
               "content": {"mod": "mm-desk", "props": {"part": "footer"}},
-              "background": {"gradient": ["raised", "chrome"], "angle": 154},
-              "shadow": "sm",
+              "background": "chrome",
               "border": {"width": 2, "color": "border"}
             }
           ],
@@ -183,8 +197,7 @@
               "type": "block",
               "size": {"px": 36},
               "content": {"mod": "sheet-tabs", "props": {"desk": true}},
-              "background": {"gradient": ["raised", "chrome"], "angle": 154},
-              "shadow": "sm",
+              "background": "chrome",
               "border": {"width": 2, "color": "border"}
             },
             {
@@ -201,7 +214,7 @@
                       "background": "background",
                       "lone": true,
                       "header": {
-                        "content": {"mod": "sheet-pane"},
+                        "content": {"mod": "sheet-pane", "props": {"desk": true}},
                         "program_background": true,
                         "height": 30
                       },
@@ -244,8 +257,7 @@
                     }
                   ],
                   "border": {"width": 2, "color": "border"},
-                  "background": {"gradient": ["raised", "chrome"], "angle": 154},
-                  "shadow": "sm"
+                  "background": "chrome"
                 }
               ]
             }

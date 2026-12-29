@@ -5,6 +5,7 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
+import { currentBar, numberMark, numbersOn, onDesk, round, rowHeight } from "./desk.js";
 import { spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
@@ -520,11 +521,12 @@ export class SpaceList {
       .text_size(10.5)
       .text_color(t.muted)
       .when(Boolean(where), (el) => el.child(div().min_w(0).max_w(110).truncate().tooltip(where).child(where)))
-      .when(g.ahead > 0, (el) => el.child(div().flex_none().child(`\u2191${g.ahead}`)))
-      .when(g.behind > 0, (el) => el.child(div().flex_none().child(`\u2193${g.behind}`)));
+      .when(g.ahead > 0, (el) => el.child(div().flex_none().when(onDesk(), el => el.text_color(t.ansi2)).child(`\u2191${g.ahead}`)))
+      .when(g.behind > 0, (el) => el.child(div().flex_none().when(onDesk(), el => el.text_color(t.ansi1)).child(`\u2193${g.behind}`)));
   }
 
-  spaceMark(name, fill) {
+  spaceMark(name, fill, t, number, on) {
+    if (numbersOn()) return numberMark(t, h_flex, number, on);
     if (lettersOn()) return letterMark(name, fill, 18, 10.5);
     const emoji = EMOJI.exec(name)?.[0];
     return h_flex().w(15).flex_none().items_center().justify_center()
@@ -541,7 +543,7 @@ export class SpaceList {
       .relative()
       .id(`space-${w.id}`)
       .px(8)
-      .h(details ? 27 : tree ? 28 : 32)
+      .h(rowHeight(details ? 27 : tree ? 28 : 32))
       .flex_none()
       .cursor_pointer()
       .justify_center()
@@ -581,13 +583,13 @@ export class SpaceList {
           .gap(9)
           .items_center()
           .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
-          .when(!tree, el => el.child(this.spaceMark(w.name, fill)))
+          .when(!tree, el => el.child(this.spaceMark(w.name, fill, t, i + 1, on)))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().tooltip(w.name).text_color(t.foreground)
             .when(on, el => el.font_semibold()).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
           .when(!details && !!g, el => el.child(this.gitTail(g, tree, w.name, t))),
       );
-    return v_flex().id(`space-group-${w.id}`).flex_none().rounded(8).my(1)
-      .when(on, el => el.bg(t.selected)).when(!on, el => el.hover(s => s.bg(t.hover)))
+    return v_flex().id(`space-group-${w.id}`).flex_none().rounded(round(8)).my(1)
+      .when(on, el => el.bg(t.selected)).when(on && onDesk(), el => el.relative().child(currentBar(t, div))).when(!on, el => el.hover(s => s.bg(t.hover)))
       .child(row)
       .when(details, el => el.child(h_flex().pl(tree ? 52 : 32).pr(8).pb(6).gap(6).items_center().flex_wrap()
         .child(this.people(people, t, w.id, idle))
@@ -750,7 +752,7 @@ export class SpaceList {
     return rows;
   }
 
-  compact({ w }, t, fill) {
+  compact({ w, i }, t, fill) {
     const emoji = EMOJI.exec(w.name)?.[0];
     return railCell(h_flex()
       .id(`space-${w.id}`)
@@ -766,7 +768,7 @@ export class SpaceList {
       .on_mouse_down("right", () => this.menu(w))
       .tooltip(w.name)
       // The same mark as the open list (the color dot a size up), so a folded space is still recognised.
-      .child(lettersOn() ? letterMark(w.name, fill, 18, 10.5)
+      .child(numbersOn() ? numberMark(t, h_flex, i + 1, w.active) : lettersOn() ? letterMark(w.name, fill, 18, 10.5)
         : emoji ? div().text_size(14).child(emoji)
         : div().size(12).rounded(4).bg(fill).opacity(w.active ? 1 : 0.75))
       .child(div().absolute().right(2).text_size(10).text_color(tone(t, w.status)).child(glyph(w.status))));

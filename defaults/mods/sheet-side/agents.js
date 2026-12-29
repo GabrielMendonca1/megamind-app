@@ -1,6 +1,7 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, hc, run, shared, setAgentOrder, openOverlay, window, layoutOptions } from "herdr";
+import { currentBar, onDesk, round, rowHeight } from "./desk.js";
 import { MmSessions, placeOf, sessionStatus } from "./sessions.js";
 
 const rank = { blocked: 4, done: 3, working: 2, idle: 1 };
@@ -76,11 +77,11 @@ function appIcon(program, size, t) {
 }
 
 function mark(t, status, compact = false) {
-  if (status === "blocked") return h_flex().h(18).px(compact ? 4 : 6).flex_none().items_center().justify_center().rounded(5)
+  if (status === "blocked") return h_flex().h(18).px(compact ? 4 : 6).flex_none().items_center().justify_center().rounded(round(5))
     .bg(t.blocked + "26").text_color(t.blocked).text_size(10.5).font_semibold().child(compact ? "!" : "Needs you");
   const slot = h_flex().w(14).flex_none().items_center().justify_center();
   if (status === "working") return slot.child(svg("mods/workspace-chrome/spinner.svg").size(12).text_color(t.working).spin(900));
-  const dot = div().size(7).rounded_full();
+  const dot = div().size(7).rounded(round(4));
   if (status === "idle") return slot.child(dot.border(1.5).border_color(t.idle ?? t.dim));
   return status === "done" ? slot.child(dot.bg(t.done)) : slot;
 }
@@ -193,7 +194,7 @@ export class AgentList {
     const name = baseName(s.cwd) || s.session_id.slice(0, 8);
     const closes = s.visibility === "background" && this.hovered === key;
     const idle = Date.parse(s.idle_since ?? "");
-    return h_flex().id(key).h(nested ? 26 : 30).pl(nested ? 28 : 8).pr(8).gap(7).rounded(7).flex_none().items_center()
+    return h_flex().id(key).h(rowHeight(nested ? 26 : 30)).pl(nested ? 28 : 8).pr(8).gap(7).rounded(round(7)).flex_none().items_center()
       .role("button").accessibility_label([name, title, placeTooltip(s)].filter(Boolean).join(", "))
       .hover(st => st.bg(t.hover)).cursor_pointer().when(this.mm.busy.has(s.session_id), el => el.opacity(0.5))
       .tooltip([placeTooltip(s), title, s.cwd].filter(Boolean).join(" · "))
@@ -229,7 +230,7 @@ export class AgentList {
     const key = `bg-${k.address}`;
     const pic = appIcon(seat ? programOf(seat) : k.program, 15, t);
     const closes = !pane && this.hovered === key;
-    return h_flex().id(key).h(30).px(8).gap(7).rounded(7).flex_none().items_center()
+    return h_flex().id(key).h(rowHeight(30)).px(8).gap(7).rounded(round(7)).flex_none().items_center()
       .hover(st => st.bg(t.hover)).cursor_pointer()
       .tooltip([k.cwd, k.address].filter(Boolean).join(" · "))
       .on_hover((over, cx) => { if (over) this.hovered = key; else if (this.hovered === key) this.hovered = null; cx.notify(); })
@@ -348,8 +349,8 @@ export class AgentList {
     const working = members.filter(kid => kid.status === "working").length;
     // An idle parent whose helpers work is not idle: it shows their spinner.
     const own = a.status === "idle" && working > 0 ? "working" : a.status;
-    return h_flex().id(`agent-${a.address}`).h(30).px(8).gap(7).rounded(7).flex_none().items_center()
-      .when(a.focused, el => el.bg(t.selected))
+    return h_flex().id(`agent-${a.address}`).h(rowHeight(30)).px(8).gap(7).rounded(round(7)).flex_none().items_center()
+      .when(a.focused, el => el.bg(t.selected)).when(a.focused && onDesk(), el => el.relative().child(currentBar(t, div)))
       .hover(s => s.bg(t.hover)).cursor_pointer()
       .tooltip([a.space_name, detail, machine].filter(Boolean).join(" · "))
       .on_hover((over, cx) => {
@@ -386,7 +387,7 @@ export class AgentList {
 
   subRow(t, parent, { terminal: k, status, lines }, shown, listed, byPriority) {
     const pic = appIcon(k.program, 14, t);
-    return h_flex().id(`helper-${parent}-${k.address}`).h(26).pl(28).pr(8).rounded(7).flex_none().items_center()
+    return h_flex().id(`helper-${parent}-${k.address}`).h(26).pl(28).pr(8).rounded(round(7)).flex_none().items_center()
       .when(k.address === shown, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).cursor_pointer()
       .on_click(() => run(listed.has(k.address) ? "pane.focus" : "terminal.peek", { terminal: k.address }))
       .children(lines.map(line => div().self_start().mt(-4).w(9).h(17).mr(4).flex_none()
@@ -468,7 +469,7 @@ export class AgentList {
       const header = h_flex().id(`agent-section-${id}`).mt(4).h(26).px(8).gap(7).flex_none().items_center().text_size(11.5)
         .text_color(idle ? t.muted : t[state] ?? t.dim).child(div().font_medium().truncate().child(label))
         .when(byPriority || !open, el => el.child(div().text_color(t.dim).child(String(members.length))))
-        .rounded(7).hover(s => s.bg(t.hover)).cursor_pointer()
+        .rounded(round(7)).hover(s => s.bg(t.hover)).cursor_pointer()
         .on_click((_e, cx) => {
           if (idle) {
             this.idleOpen = !open;
