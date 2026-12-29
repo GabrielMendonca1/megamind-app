@@ -85,6 +85,17 @@ neither hashes artifact contents nor changes files or caches.
   both, including fresh artifacts. Features and profiles can differ; shared
   IDs don't imply interchangeable binaries, identical bytes or CPU savings.
 
+## Linux test symbols
+
+The split Linux app and GPUI jobs use `debug=0` for dev and test builds,
+so their v4 archives omit compiler debug information. This trades source-line
+backtraces for smaller binaries. It does not disable test assertions, change
+optimization levels or modify the Windows, Mac or release profiles. Compare
+`split_bytes` after a fresh build with the v3 cold run (52409826426):
+7,909,702,996 bytes in `target/debug` and 3,865,868,604 in
+`target/gpui-base-test`. The old 20.6 GB figure came from a different,
+accumulated archive. Measure cache transfer separately from compilation.
+
 ## Reviewed Mac: offline owner checklist
 
 The existing `MEGAMIND_REVIEWED_MAC` path is an exception for one reviewed
