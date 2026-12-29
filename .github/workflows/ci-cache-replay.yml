@@ -1,0 +1,105 @@
+name: Desktop Linux cache replay
+'on':
+  push:
+    branches:
+    - ci/desktop-cache-benchmark-403e9f4
+permissions:
+  contents: read
+env:
+  RUST_TOOLCHAIN: 1.95.0
+  ZIG_VERSION: 0.16.0
+  CARGO_INCREMENTAL: '0'
+jobs:
+  linux-app:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        submodules: true
+        persist-credentials: false
+        ref: 403e9f401eec1f1e317148c7dc0261d16def9bf6
+    - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+      with:
+        toolchain: ${{ env.RUST_TOOLCHAIN }}
+    - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29
+      with:
+        version: ${{ env.ZIG_VERSION }}
+        use-cache: 'false'
+    - name: Linux build dependencies
+      timeout-minutes: 10
+      run: "scripts/ci-apt \\\n  pkg-config clang libclang-dev \\\n  libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \\\n  libvulkan-dev mesa-vulkan-drivers libfontconfig-dev libfreetype-dev\n"
+    - name: Keep unchanged sources fresh
+      run: scripts/ci-sources restore
+    - name: Pick packages
+      run: "if [ \"$RUNNER_OS\" = Linux ]; then\n  echo \"PKGS=-p herdr-app -p herdr-shell\" >>\"$GITHUB_ENV\"\nelse\n  echo \"PKGS=-p herdr-app\" >>\"$GITHUB_ENV\"\nfi\n"
+    - name: Build tests
+      run: "cargo test --locked $PKGS \\\n  --config 'profile.dev.package.\"*\".opt-level=0' \\\n  --config 'profile.dev.package.herdr-shell.opt-level=0' \\\n  --no-run\n"
+    - name: Record and compress the exact Linux cache paths
+      run: "set -euo pipefail\nscripts/ci-sources record\npython3 scripts/ci_cache_report.py\n[[ $(git rev-parse HEAD) == 403e9f401eec1f1e317148c7dc0261d16def9bf6 ]]\npaths=(target/debug target/.ci-sources)\nfor p in registry/index registry/cache git/db; do\n  if [[ -d \"$HOME/.cargo/$p\" ]]; then paths+=(\"$HOME/.cargo/$p\"); fi\ndone\n# Use only the Linux runner's own build outputs. No cache upload.\nargs=()\nfor p in \"${paths[@]}\"; do args+=(\"$(realpath --relative-to=/ \"$p\")\"); done\ntar -C / -cf - \"${args[@]}\" | zstd -1 -T0 -q -o \"$RUNNER_TEMP/target.tar.zst\"\nstat -c 'compressed_bytes=%s' \"$RUNNER_TEMP/target.tar.zst\"\ndf -h .\n"
+    - name: Simulate a fresh checkout and empty local build directories
+      run: "set -euo pipefail\n# Preserve cold trees elsewhere in this disposable VM; no user files or shared caches.\nmkdir \"$RUNNER_TEMP/cold\"\nmv target \"$RUNNER_TEMP/cold/target\"\nfor p in registry git; do\n  if [[ -d \"$HOME/.cargo/$p\" ]]; then mv \"$HOME/.cargo/$p\" \"$RUNNER_TEMP/cold/$p\"; fi\ndone\ngit ls-files --recurse-submodules -z | xargs -0 -r touch -h\n"
+    - name: Local extraction (no network)
+      run: 'set -euo pipefail
+
+        zstd -qdc "$RUNNER_TEMP/target.tar.zst" | tar -xf - -C /
+
+        '
+    - name: Restore tracked source freshness
+      run: scripts/ci-sources restore
+    - name: Rebuild after local cache replay
+      run: "cargo test --locked $PKGS \\\n  --config 'profile.dev.package.\"*\".opt-level=0' \\\n  --config 'profile.dev.package.herdr-shell.opt-level=0' \\\n  --no-run\n"
+    - name: Tests
+      run: "# Keep screenshot/drop fixtures and Unix sockets out of the\n# login session's per-user temporary directory on the Mac.\nif [ \"$RUNNER_OS\" = macOS ]; then\n  TMPDIR=$(mktemp -d /private/var/tmp/mm-ci.XXXXXXXX)\n  export TMPDIR\n  trap 'rm -rf \"$TMPDIR\"' EXIT\nfi\nonly=()\nif [ \"$RUNNER_OS\" != Linux ]; then\n  for t in tests/*.rs; do\n    name=$(basename \"$t\" .rs)\n    [ \"$name\" = shot_pixels ] || only+=(--test \"$name\")\n  done\n  only+=(--bins)\nfi\nthreads=()\nif [ \"$RUNNER_OS\" = Linux ]; then\n  threads=(-- --test-threads 4)\nfi\ncargo test --locked $PKGS \\\n  --config 'profile.dev.package.\"*\".opt-level=0' \\\n  --config 'profile.dev.package.herdr-shell.opt-level=0' \\\n  \"${only[@]}\" \"${threads[@]}\"\n"
+    - name: Check CLI documentation
+      run: 'curl -fsSL https://bun.sh/install | bash -s "bun-v1.4.4"
+
+        "$HOME/.bun/bin/bun" scripts/docs.ts check
+
+        '
+  linux-gpui:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+        ref: 403e9f401eec1f1e317148c7dc0261d16def9bf6
+    - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+      with:
+        toolchain: ${{ env.RUST_TOOLCHAIN }}
+    - name: Linux build dependencies
+      timeout-minutes: 10
+      run: "scripts/ci-apt \\\n  pkg-config clang libclang-dev \\\n  libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \\\n  libvulkan-dev mesa-vulkan-drivers libfontconfig-dev libfreetype-dev\n"
+    - name: Keep unchanged sources fresh
+      run: scripts/ci-sources restore
+    - name: Build vendored gpui-base tests
+      run: bash scripts/test-base --no-opt --no-run
+    - name: Record and compress the exact Linux cache paths
+      run: "set -euo pipefail\nscripts/ci-sources record\npython3 scripts/ci_cache_report.py\n[[ $(git rev-parse HEAD) == 403e9f401eec1f1e317148c7dc0261d16def9bf6 ]]\npaths=(target/gpui-base-test target/.ci-sources)\nfor p in registry/index registry/cache git/db; do\n  if [[ -d \"$HOME/.cargo/$p\" ]]; then paths+=(\"$HOME/.cargo/$p\"); fi\ndone\n# Use only the Linux runner's own build outputs. No cache upload.\nargs=()\nfor p in \"${paths[@]}\"; do args+=(\"$(realpath --relative-to=/ \"$p\")\"); done\ntar -C / -cf - \"${args[@]}\" | zstd -1 -T0 -q -o \"$RUNNER_TEMP/target.tar.zst\"\nstat -c 'compressed_bytes=%s' \"$RUNNER_TEMP/target.tar.zst\"\ndf -h .\n"
+    - name: Simulate a fresh checkout and empty local build directories
+      run: "set -euo pipefail\n# Preserve cold trees elsewhere in this disposable VM; no user files or shared caches.\nmkdir \"$RUNNER_TEMP/cold\"\nmv target \"$RUNNER_TEMP/cold/target\"\nfor p in registry git; do\n  if [[ -d \"$HOME/.cargo/$p\" ]]; then mv \"$HOME/.cargo/$p\" \"$RUNNER_TEMP/cold/$p\"; fi\ndone\ngit ls-files --recurse-submodules -z | xargs -0 -r touch -h\n"
+    - name: Local extraction (no network)
+      run: 'set -euo pipefail
+
+        zstd -qdc "$RUNNER_TEMP/target.tar.zst" | tar -xf - -C /
+
+        '
+    - name: Restore tracked source freshness
+      run: scripts/ci-sources restore
+    - name: Rebuild after local cache replay
+      run: bash scripts/test-base --no-opt --no-run
+    - name: Test vendored gpui-base
+      run: bash scripts/test-base --no-opt -- --test-threads 4
