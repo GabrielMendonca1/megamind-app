@@ -1016,11 +1016,19 @@ fn websocket_write_rejects_after_the_server_closes(cx: &mut TestAppContext) {
     let (_runtime, view, mut context) = probe(cx, &source);
     context.run_until_parked();
     server.join().expect("WebSocket server");
-    thread::sleep(Duration::from_millis(10));
-    context.executor().advance_clock(Duration::from_millis(10));
-    context.run_until_parked();
-    draw(&mut context, &view);
-    let rendered = snapshot(&mut context, &view);
+    // The socket and the script promise run on different clocks. As in the
+    // pending-read test, keep driving GPUI until the real close is delivered.
+    let deadline = Instant::now() + Duration::from_secs(1);
+    let rendered = loop {
+        context.executor().advance_clock(Duration::from_millis(10));
+        context.run_until_parked();
+        draw(&mut context, &view);
+        let tree = snapshot(&mut context, &view);
+        if !tree.contains("pending") || Instant::now() >= deadline {
+            break tree;
+        }
+        thread::sleep(Duration::from_millis(5));
+    };
     assert!(
         rendered.contains("rejected:WebSocket connection is closed"),
         "{rendered}"
