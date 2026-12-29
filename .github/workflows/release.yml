@@ -231,7 +231,15 @@ jobs:
     environment: release
     runs-on: [self-hosted, megamind-mac]
     timeout-minutes: 15
+    outputs:
+      certificate: ${{ steps.certificate.outputs.present }}
     steps:
+      # A job-level `if` can't see secrets, so mac-dmg reads this instead.
+      - name: Look for an Apple certificate
+        id: certificate
+        env:
+          PRESENT: ${{ secrets.APPLE_CERTIFICATE_P12 != '' }}
+        run: echo "present=$PRESENT" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -255,10 +263,12 @@ jobs:
           retention-days: 7
 
   # A website download, never a dependency of update publishing below.
+  # Notarizing needs an Apple certificate; without one this is skipped.
   mac-dmg:
     needs: [sign-macos, publish]
     if: >-
       !cancelled() && needs.sign-macos.result == 'success' && needs.publish.result == 'success'
+      && needs.sign-macos.outputs.certificate == 'true'
       && github.event_name == 'push' && github.ref_type == 'tag' && github.triggering_actor == 'GabrielMendonca1'
     environment: release
     runs-on: [self-hosted, megamind-mac]
