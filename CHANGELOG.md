@@ -1,6 +1,6 @@
 # Megamind Desktop changelog
 
-## Unreleased
+## [0.7.0] - 2026-12-30
 
 ### New
 - **Work in a terminal.** Open Work in the Megamind panel or press Cmd+Shift+J (Ctrl+Shift+J on Windows and Linux). The palette also opens Network, approvals, Channels, WhatsApp and Gmail. Requires mm 0.12.0 or newer.
