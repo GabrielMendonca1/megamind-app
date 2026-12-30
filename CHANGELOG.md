@@ -1,9 +1,9 @@
 # Megamind Desktop changelog
 
-## [Unreleased]
+## [0.8.0] - 2026-12-30
 
 ### New
-- **New space** starts from the project: a list you can search, grouped by company with your recent ones first. Arrows choose, Enter moves on, Enter creates. It shows the spaces already open on that project, and the name can stay empty.
+- **New space** starts from the project: a list you can search, grouped by company with your recent ones first. Arrows choose, Enter moves on, Enter creates. It shows the spaces already open on that project, and the name can stay empty. It stays quick with hundreds of projects.
 - **Terminal text** in Settings → Look: Megamind's own style (Server Mono 16, open lines, wide margins) or yours. Changing a terminal font setting switches to yours and keeps the rest.
 
 ### Changed
