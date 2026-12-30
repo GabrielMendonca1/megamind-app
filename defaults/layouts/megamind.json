@@ -106,6 +106,7 @@
           "size": {"px": 0},
           "content": {"mod": "mm-projects", "props": {"desk": true}}
         },
+        {"id": "mm-terminal", "type": "block", "size": {"px": 0}, "content": {"mod": "mm-terminal"}},
         {"id": "usage", "type": "block", "content": {"mod": "mm-usage"}, "window_drag": true},
         {
           "id": "desk-actions",

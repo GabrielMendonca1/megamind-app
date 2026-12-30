@@ -465,6 +465,7 @@
             "px": 32
           },
           "children": [
+            {"id": "mm-terminal", "type": "block", "size": {"px": 0}, "content": {"mod": "mm-terminal"}},
             {
               "type": "block",
               "id": "usage",
