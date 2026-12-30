@@ -35,7 +35,7 @@ export default class Desk extends View {
         .hover(s => s.bg(t.hover).text_color(t.foreground)).on_click(click)
         .child(svg(path).size(14).flex_none()).child(div().min_w(0).truncate().child(caption));
       const { app, mode } = updates();
-      return v_flex().size_full().px(9).gap(2).justify_center().text_size(12).text_color(t.muted)
+      return v_flex().size_full().px(10).gap(2).justify_center().text_size(12).text_color(t.muted)
         .child(h_flex().gap(2)
           .child(entry("settings", icon("settings"), "Prefs", "Settings", () => run("app.settings", { section: "look" }))
             .when(Boolean(app.ready || (app.available && !(mode === "auto" && app.downloading))), el => el.child(div().size(5).bg(t.accent))))

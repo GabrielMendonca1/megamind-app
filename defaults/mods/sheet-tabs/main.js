@@ -256,12 +256,14 @@ export default class Tabs extends View {
     const captionWidth = w?.buttons && compact ? 3 * 20 + 2 * 4 : captions;
     const tabRoom = rowWidth - left - right - restore - captionWidth - 28;
     // Keep room for the active tab before giving any of it to the panels.
-    const panelWidths = desk ? 282 : (enabled.includes("files") ? 64 : 0) + (enabled.includes("changes") ? 86 : 0);
+    const panelWidths = desk ? 300 : (enabled.includes("files") ? 64 : 0) + (enabled.includes("changes") ? 86 : 0);
     const iconWidths = desk ? 99 : enabled.filter(panel => panel === "files" || panel === "changes").length * 32;
     const panelLabels = tabRoom >= 110 + panelWidths;
     const panelIcons = desk || panelLabels || tabRoom >= 110 + iconWidths;
     const tabWidth = tabRoom - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0);
     const narrowTab = tabWidth < 145;
+    // Desk tabs share the strip evenly, 190 px down to 84, before it scrolls.
+    const deskTab = Math.max(84, Math.min(190, Math.floor(tabWidth / Math.max(1, shown.length))));
 
     const stop = (_e, cx) => cx.stop_propagation();
     const button = (id, icon, label, action, round = false, size = round ? 22 : 28) => div().id(id).size(size).flex_none().flex().items_center().justify_center()
@@ -282,9 +284,9 @@ export default class Tabs extends View {
       const ink = c.active ? sheetInk ?? t.foreground : t.muted;
       const squeeze = c.active && narrowTab;
       const tab = h_flex().id(`tab-${c.id}`).h(TAB_HEIGHT).px(squeeze ? 4 : 13).gap(squeeze ? 4 : 7).rounded_t(desk ? 0 : 9).items_center().flex_none().text_size(desk ? 12 : 12.5)
-        .when(desk, el => el.border_r(1).border_color(t.border))
-        .when(c.active, el => el.bg(desk ? t.selected : sheetColor ?? t.background).font_medium()
-          .when(desk, tab => tab.border(1).border_color(t.accent))
+        .when(desk, el => el.w(deskTab).px(8).border_r(1).border_color(t.border))
+        .when(c.active, el => el.bg(desk ? t.background : sheetColor ?? t.background).font_medium()
+          .when(desk, tab => tab.border(2).border_color(t.accent))
           .when(Number.isFinite(tabWidth), tab => tab.max_w(Math.max(0, tabWidth - (compact || desk ? 0 : 18))).tooltip(name)))
         .when(!programSheet, el => el.hover(s => s.bg(t.hover)))
         .text_color(ink)
@@ -297,7 +299,7 @@ export default class Tabs extends View {
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
         .when(Boolean(program?.icon), el => el.child(div().flex_none().opacity(c.active ? 1 : 0.6)
           .child(program.tint ? svg(program.icon).size(14).text_color(ink) : image(program.icon).size(14))))
-        .child(div().min_w(0).max_w(170).truncate().child(name))
+        .child(div().min_w(0).when(desk, el => el.flex_1()).when(!desk, el => el.max_w(170)).truncate().child(name))
         .when(!squeeze && Boolean(c.zoomed), el => el.child(svg("mods/pane/unzoom.svg").size(12).flex_none().text_color(t.accent)))
         .when(!squeeze && c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
         .when(!squeeze && (c.status === "blocked" || c.status === "done"), el => el.child(div().size(6).rounded(3).bg(t[c.status])))
@@ -349,7 +351,7 @@ export default class Tabs extends View {
     }
     const panelButton = (id, label, icon) => {
       const on = panel && !panel.hidden && body?.active === id;
-      return h_flex().id(`panel-${id}`).role("button").cursor_pointer().h(desk ? TAB_HEIGHT : 28).px(desk && !panelLabels && tabRoom < 160 ? 4 : 9).gap(6).flex_none().items_center().rounded(desk ? 0 : 7)
+      return h_flex().id(`panel-${id}`).role("button").cursor_pointer().h(desk ? TAB_HEIGHT : 28).px(desk && !panelLabels && tabRoom < 160 ? 4 : desk && panelLabels ? 12 : 9).gap(6).flex_none().items_center().rounded(desk ? 0 : 7)
         .when(desk, el => el.border_l(1).border_color(t.border))
         .accessibility_label(label).when(!panelLabels, el => el.tooltip(label))
         .text_size(desk ? 12 : 12.5).when(on, el => el.bg(t.selected)).text_color(on ? t.foreground : t.muted)
@@ -381,6 +383,7 @@ export default class Tabs extends View {
         .when(hiddenRight.length > 0, el => el.child(fade("right"))))
       .when(hiddenRight.length > 0, el => el.child(more("right", hiddenRight)))
       .child(div().h(TAB_HEIGHT).self_end().flex_none().flex().items_center()
+        .when(desk, el => el.w(36).justify_center().border_r(1).border_color(t.border))
         .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(15), "New tab", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))))
       .child(div().flex_1())
       .child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()

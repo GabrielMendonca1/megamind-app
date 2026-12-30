@@ -5,6 +5,7 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
+import { currentBar, numberMark, numbersOn, onDesk, round, rowHeight } from "./desk.js";
 import { spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
@@ -520,11 +521,13 @@ export class SpaceList {
       .text_size(10.5)
       .text_color(t.muted)
       .when(Boolean(where), (el) => el.child(div().min_w(0).max_w(110).truncate().tooltip(where).child(where)))
-      .when(g.ahead > 0, (el) => el.child(div().flex_none().child(`\u2191${g.ahead}`)))
-      .when(g.behind > 0, (el) => el.child(div().flex_none().child(`\u2193${g.behind}`)));
+      .when(g.ahead > 0, (el) => el.child(div().flex_none().when(onDesk(), el => el.text_color(t.ansi2)).child(`\u2191${g.ahead}`)))
+      .when(g.behind > 0, (el) => el.child(div().flex_none().when(onDesk(), el => el.text_color(t.ansi1)).child(`\u2193${g.behind}`)));
   }
 
-  spaceMark(name, fill) {
+  // No number: a shared space that is not open here, so its initial takes the box.
+  spaceMark(name, fill, t, number, on = false) {
+    if (numbersOn()) return numberMark(t, h_flex, number ?? ([...name.trim()][0] ?? "?").toUpperCase(), on);
     if (lettersOn()) return letterMark(name, fill, 18, 10.5);
     const emoji = EMOJI.exec(name)?.[0];
     return h_flex().w(15).flex_none().items_center().justify_center()
@@ -541,7 +544,7 @@ export class SpaceList {
       .relative()
       .id(`space-${w.id}`)
       .px(8)
-      .h(details ? 27 : tree ? 28 : 32)
+      .h(rowHeight(details ? 27 : tree ? 28 : 32))
       .flex_none()
       .cursor_pointer()
       .justify_center()
@@ -581,13 +584,13 @@ export class SpaceList {
           .gap(9)
           .items_center()
           .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
-          .when(!tree, el => el.child(this.spaceMark(w.name, fill)))
+          .when(!tree, el => el.child(this.spaceMark(w.name, fill, t, i + 1, on)))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().tooltip(w.name).text_color(t.foreground)
             .when(on, el => el.font_semibold()).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
           .when(!details && !!g, el => el.child(this.gitTail(g, tree, w.name, t))),
       );
-    return v_flex().id(`space-group-${w.id}`).flex_none().rounded(8).my(1)
-      .when(on, el => el.bg(t.selected)).when(!on, el => el.hover(s => s.bg(t.hover)))
+    return v_flex().id(`space-group-${w.id}`).flex_none().rounded(round(8)).my(1)
+      .when(on, el => el.bg(t.selected)).when(on && onDesk(), el => el.relative().child(currentBar(t, div))).when(!on, el => el.hover(s => s.bg(t.hover)))
       .child(row)
       .when(details, el => el.child(h_flex().pl(tree ? 52 : 32).pr(8).pb(6).gap(6).items_center().flex_wrap()
         .child(this.people(people, t, w.id, idle))
@@ -646,9 +649,9 @@ export class SpaceList {
     const action = (id, label, click) => div().id(id).role("button").accessibility_label(label + ": " + s.name).flex_none().px(5).h(20)
       .flex().items_center().rounded(5).text_size(11).text_color(t.muted).cursor_pointer().hover(el => el.bg(t.raised).text_color(t.foreground))
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); click(); cx.notify(); }).child(label);
-    return v_flex().id(key).flex_none().px(8).py(4).gap(2).rounded(7).hover(el => el.bg(t.hover))
+    return v_flex().id(key).flex_none().px(8).py(4).gap(2).rounded(round(7)).hover(el => el.bg(t.hover))
       .tooltip(`${company} / ${s.project} · ${s.branch} — ${s.name}. Teammates still see it.`)
-      .child(h_flex().gap(9).items_center().child(div().opacity(0.6).child(this.spaceMark(s.name, markFill(t, color))))
+      .child(h_flex().gap(9).items_center().child(div().opacity(0.6).child(this.spaceMark(s.name, markFill(t, color), t)))
         .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(emoji ? s.name.slice(emoji.length).trimStart() : s.name))
         .when(!deleting, el => el.child(action(key + "-open", "Open", () => {
           const live = this.team();
@@ -721,8 +724,8 @@ export class SpaceList {
       const color = (sp && colors[sp.id]) || PALETTE[[...key].reduce((n, ch) => n + ch.charCodeAt(0), 0) % PALETTE.length][0];
       const emoji = EMOJI.exec(s.name)?.[0];
       rows.push(v_flex().id(key).role("button").accessibility_label(action + ": " + hint)
-        .flex_none().px(8).py(6).my(1).gap(4).rounded(8).cursor_pointer()
-        .when(sp?.active, el => el.bg(t.selected)).when(!sp?.active, el => el.hover(s => s.bg(t.hover)))
+        .flex_none().px(8).py(6).my(1).gap(4).rounded(round(8)).cursor_pointer()
+        .when(sp?.active, el => el.bg(t.selected)).when(sp?.active && onDesk(), el => el.relative().child(currentBar(t, div))).when(!sp?.active, el => el.hover(s => s.bg(t.hover)))
         .on_click(() => {
           const live = this.team();
           if (live?.account !== team.account || live.session !== team.session) return;
@@ -731,7 +734,7 @@ export class SpaceList {
           } else openOverlay({ mod: "mm-new-space", kind: "dialog", width: 430, height: 300,
             props: { team: target } });
         })
-        .child(h_flex().gap(9).items_center().child(this.spaceMark(s.name, markFill(t, color)))
+        .child(h_flex().gap(9).items_center().child(this.spaceMark(s.name, markFill(t, color), t, sp && local.indexOf(sp) + 1, sp?.active))
           .child(div().flex_1().min_w(0).truncate().tooltip(hint).text_color(t.foreground).font_medium().child(emoji ? s.name.slice(emoji.length).trimStart() : s.name))
           .when(!s.joined, el => el.child(div().flex_none().px(8).py(2).rounded(6).bg(t.accent).text_size(11).font_medium().text_color(t.accent_foreground).child("Join"))))
         .child(h_flex().pl(24).gap(4).items_center().text_size(11).text_color(t.muted)
@@ -750,7 +753,7 @@ export class SpaceList {
     return rows;
   }
 
-  compact({ w }, t, fill) {
+  compact({ w, i }, t, fill) {
     const emoji = EMOJI.exec(w.name)?.[0];
     return railCell(h_flex()
       .id(`space-${w.id}`)
@@ -766,7 +769,7 @@ export class SpaceList {
       .on_mouse_down("right", () => this.menu(w))
       .tooltip(w.name)
       // The same mark as the open list (the color dot a size up), so a folded space is still recognised.
-      .child(lettersOn() ? letterMark(w.name, fill, 18, 10.5)
+      .child(numbersOn() ? numberMark(t, h_flex, i + 1, w.active) : lettersOn() ? letterMark(w.name, fill, 18, 10.5)
         : emoji ? div().text_size(14).child(emoji)
         : div().size(12).rounded(4).bg(fill).opacity(w.active ? 1 : 0.75))
       .child(div().absolute().right(2).text_size(10).text_color(tone(t, w.status)).child(glyph(w.status))));

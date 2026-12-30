@@ -98,17 +98,17 @@ const THEMES: &[(&str, &str)] = &[
     ("atom-one-dark", include_str!("../defaults/themes/atom-one-dark.json")),
     ("megamind-dark", include_str!("../defaults/themes/megamind-dark.json")),
     ("megamind-light", include_str!("../defaults/themes/megamind-light.json")),
-    ("mm-aurora", include_str!("../defaults/themes/mm-aurora.json")),
     ("mm-carbon", include_str!("../defaults/themes/mm-carbon.json")),
     ("mm-dune", include_str!("../defaults/themes/mm-dune.json")),
-    ("mm-iris", include_str!("../defaults/themes/mm-iris.json")),
-    ("mm-lilac", include_str!("../defaults/themes/mm-lilac.json")),
-    ("mm-sakura", include_str!("../defaults/themes/mm-sakura.json")),
     ("win98", include_str!("../defaults/themes/win98.json")),
 ];
 pub const SHIPPED_THEMES: &[&str] = &[
-    "atom-one-dark", "megamind-dark", "megamind-light", "mm-aurora", "mm-carbon", "mm-dune", "mm-iris", "mm-lilac", "mm-sakura", "win98",
+    "atom-one-dark", "megamind-dark", "megamind-light", "mm-carbon", "mm-dune", "win98",
 ];
+/// Not offered (FORK.md): Herdr's own, and Megamind's dropped ones left in `themes/` by an
+/// older install. Each still works by name and stays listed while it is the one in use.
+const UNLISTED_THEMES: &[&str] =
+    &["graphite", "ink", "moss", "paper", "atom-one-dark", "win98", "mm-aurora", "mm-iris", "mm-lilac", "mm-sakura", "mm-deep-black", "mm-white-paper"];
 
 /// `themes/<name>.json`: a palette, plus `colors` overrides like settings.json's.
 #[derive(Deserialize)]
@@ -129,6 +129,8 @@ fn theme_path(name: &str) -> std::path::PathBuf {
 
 // Only these exact shipped versions may be replaced; personal themes stay intact.
 const PREVIOUS_THEMES: &[(&str, &str)] = &[
+    ("megamind-dark", include_str!("settings/shipped/megamind-dark-0.6.1.json")),
+    ("megamind-light", include_str!("settings/shipped/megamind-light-0.6.1.json")),
     ("mm-dune", include_str!("settings/shipped/mm-dune-0.2.1.json")),
     ("atom-one-dark", r##"{
   "background": "#21252b",
@@ -293,8 +295,21 @@ pub fn themes() -> Vec<(String, Theme)> {
         .iter()
         .map(|n| n.to_string())
         .chain(files)
+        .filter(|n| offered(n, &get()))
         .filter_map(|n| palette(&n).ok().map(|(p, o)| (n, resolve(&p, &o))))
         .collect()
+}
+
+fn offered(name: &str, now: &Settings) -> bool {
+    !UNLISTED_THEMES.contains(&name) || name == now.theme_light || name == now.theme_dark
+}
+
+#[test]
+fn unlisted_themes_show_only_while_in_use() {
+    let mut now = Settings { theme_light: "megamind-light".into(), theme_dark: "megamind-dark".into(), ..Default::default() };
+    assert!(offered("mm-carbon", &now) && offered("mine", &now) && !offered("graphite", &now));
+    now.theme_dark = "graphite".into();
+    assert!(offered("graphite", &now) && !offered("win98", &now));
 }
 
 fn hex(c: u32) -> String {

@@ -272,11 +272,18 @@ it again. Layout reset clears the saved image. Other fills are Theme, Blend,
 Accent and Custom (enter `#RRGGBB` and Apply). A custom fill uses
 `colors.mm_desk` in settings.json, e.g. `"mm_desk":"#384660"`. Set it before
 choosing `custom` by hand. `layouts.megamind` stores `desk_background`,
-`tile_spacing` (`"4"`, `"7"`, `"10"`, `"14"`), `space_marks` and `helpers`.
-Dune (light) and Carbon (dark) are the initial themes; the theme picker
-saves a separate choice per appearance on this layout. It shows the MM themes,
-the selected theme and the latest import first. **Show all** expands the
-installed library for that appearance without changing any theme files.
+`tile_spacing` (`"4"`, `"7"`, `"10"`, `"14"`), `space_marks` (`"number"`,
+`"color"`, `"letter"`), `helpers` and `terminal_style`. With `terminal_style`
+`"megamind"` (the default) the layout sets the terminal font (Server Mono 16,
+shipped in `mods/mm-desk/fonts/`), weight, line height and padding, over
+settings.json. Set it to `"own"` before writing `font`, `font_size`,
+`font_weight` or `terminal_line_height` by hand; Settings does it on the first edit.
+Megamind Light and Dark are the initial themes; the theme picker
+saves a separate choice per appearance on this layout. It shows the Megamind
+themes, the selected theme and the latest import first. **Show yours** adds the
+personal ones for that appearance without changing any theme files.
+Settings, the palette and the layout shortcut leave out `terminals`, `win98` and
+the older themes; `layout.switch {name}` and `app.theme {name}` still reach them.
 
 `main` ("Herdr") remains available as the recovery layout. Its active tab joins
 the terminal surface, with Files and Changes beside the panes when open.
@@ -586,11 +593,11 @@ layout's look and a block can differ:
 - `themes/<name>.json`: `{ "background", "foreground", "selection",
   "cursor"?, "ansi": [16 colors], "colors"?: {...} }`, all `#rrggbb`; panel
   colors are derived from these, `colors` overrides them. Herdr ships
-  `atom-one-dark`, `megamind-dark`, `mm-aurora`, `mm-carbon`, `mm-iris` (dark)
-  and `megamind-light`, `mm-dune`, `mm-lilac`, `mm-sakura` (light).
+  `atom-one-dark`, `megamind-dark`, `mm-carbon` (dark)
+  and `megamind-light`, `mm-dune` (light).
   Megamind Light and Dark use translucent chrome (`colors` also accepts
-  `#rrggbbaa`) and solid white or black terminals. All tiles stay square.
-  MM Dune updates only if the installed file still matches the shipped original.
+  `#rrggbbaa`) and solid terminals. All tiles stay square.
+  These and MM Dune update only if the installed file still matches the shipped original.
   Settings → Look → Theme → Copy template starts a theme with the current
   terminal and logo colors. Save it under a new `.json` name. Import JSON copies
   a personal or downloaded file into `themes/` without overwriting a theme

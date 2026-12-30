@@ -1,5 +1,16 @@
 # Megamind Desktop changelog
 
+## [0.8.0] - 2026-12-30
+
+### New
+- **New space** starts from the project: a list you can search, grouped by company with your recent ones first. Arrows choose, Enter moves on, Enter creates. It shows the spaces already open on that project, and the name can stay empty. It stays quick with hundreds of projects.
+- **Terminal text** in Settings → Look: Megamind's own style (Server Mono 16, open lines, wide margins) or yours. Changing a terminal font setting switches to yours and keeps the rest.
+
+### Changed
+- The Megamind layout is tighter and square: numbered spaces, a bar on the current row, tabs that share the strip, flat panels with one border. **Space marks** still offers Color and Letter.
+- Megamind Dark and Light have new terminal colors and are the first themes on this layout. A theme you picked stays.
+- Settings offers fewer themes and layouts: Megamind Dark and Light, Carbon, Dune, and the Megamind and Herdr layouts. Your own themes are under **Show yours**. One you already use keeps working, and no file is removed.
+
 ## [0.7.0] - 2026-12-30
 
 ### New

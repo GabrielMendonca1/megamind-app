@@ -5,6 +5,7 @@ import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SessionMenu } from "./session-menu.js";
 import { SpaceList } from "./spaces.js";
+import { deskTheme, onDesk, round } from "./desk.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 
 export default class SheetSide extends View {
@@ -47,7 +48,7 @@ export default class SheetSide extends View {
   }
 
   button(t, id, glyph, label, action) {
-    return h_flex().id(id).size(26).flex_none().items_center().justify_center().rounded(7)
+    return h_flex().id(id).size(onDesk() ? 22 : 26).flex_none().items_center().justify_center().rounded(round(7))
       .text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer().tooltip(label)
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(action).child(icon(glyph, 15));
   }
@@ -143,7 +144,7 @@ export default class SheetSide extends View {
     const showingTeam = !!team && this.teamAccount === team.account;
     const rows = showingTeam ? this.spaces.teamRows(t, team, allSpaces) : [...spaceRows, ...(team ? this.spaces.looseRows(t, team) : [])];
     const tab = (label, on, account) => div().id("sheet-" + label.toLowerCase() + "-spaces").role("button")
-      .accessibility_label("Show " + label).aria_selected(on).h(23).px(width < 190 ? 4 : 8).rounded(6).flex().items_center()
+      .accessibility_label("Show " + label).aria_selected(on).h(23).px(width < 190 ? 4 : 8).rounded(round(6)).flex().items_center()
       .text_color(on ? t.foreground : t.muted).cursor_pointer()
       .when(on, el => el.font_semibold().bg(t.raised).border_1().border_color(t.border))
       .when(!on, el => el.hover(s => s.text_color(t.foreground).bg(t.hover))).on_click((_e, cx) => {
@@ -164,13 +165,13 @@ export default class SheetSide extends View {
         if (e.pressed_button !== "left") this.cancelSpaceDrag(cx);
       })
       .when(searchRow, el => el.child(h_flex().flex_none().px(8).child(this.search(t, mac, width))))
-      .child(this.heading(t, narrow ? "" : team ? h_flex().gap(2).items_center().p(2).rounded(8).bg(t.hover)
+      .child(this.heading(t, narrow ? "" : team ? h_flex().gap(2).items_center().p(2).rounded(round(8)).bg(t.hover)
         .child(tab("Spaces", !showingTeam, null))
         .child(tab("Shared", showingTeam, team.account)) : "Spaces").mt(1).mx(narrow ? 0 : 8)
         .when(!narrow, el => el.h(38).px(team ? 0 : 8))
         .when(narrow, el => el.justify_center().px(0))
         .child(this.button(t, "sheet-new-space", "plus", "New space", () => { this.teamAccount = null; run("mod.open", { name: "mm-new-space" }); })))
-      .child(v_flex().id("sheet-spaces").flex_1().min_h(0).px(narrow ? 0 : 8)
+      .child(v_flex().id("sheet-spaces").flex_1().min_h(0).when(onDesk(), el => el.mb(8)).px(narrow ? 0 : 8)
         .overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
         .on_size_change((_size, cx) => {
           if (this.spaces.activeAt < 0) return;
@@ -206,7 +207,7 @@ export default class SheetSide extends View {
       .when(!narrow && !this.folded && census.count === 0, el => el.child(div().px(16).text_size(12).line_height("18px").text_color(t.dim)
         .tooltip("Older versions and agents inside tmux may not report it.")
         .child("Agents show up here once they report their status.")))
-      .when(!this.folded || narrow, el => el.child(v_flex().id("sheet-agents").flex_1().min_h(0).px(narrow ? 0 : 8)
+      .when(!this.folded || narrow, el => el.child(v_flex().id("sheet-agents").flex_1().min_h(0).when(onDesk(), el => el.mb(8)).px(narrow ? 0 : 8)
         .overflow_y_scrollbar().mode("hover").children(this.agents.rows(t, narrow, census))))
       .when(!narrow && !this.folded && this.unpaired && !shared("herd.discoveryDismissed"), el => el.child(this.herdDiscovery(t)))
       .when(narrow, el => el.child(h_flex().h(28).flex_none().items_center().justify_center()
@@ -215,7 +216,7 @@ export default class SheetSide extends View {
   }
 
   render() {
-    const t = theme();
+    const t = deskTheme(theme());
     if (this.menu) return this.menu.render(t);
     const root = layout();
     const node = findNode(root, SIDEBAR.id);
