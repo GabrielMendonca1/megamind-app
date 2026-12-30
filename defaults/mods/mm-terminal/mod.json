@@ -2,11 +2,9 @@
   "place": "none",
   "palette": [
     { "title": "Megamind: Work", "command": "mm-terminal.work", "words": "mm work tasks workers approvals projects" },
-    { "title": "Megamind: Network (press n in Work)", "command": "mm-terminal.network", "words": "mm work live network people" },
+    { "title": "Megamind: Network", "command": "mm-terminal.network", "words": "mm work live network people" },
     { "title": "Megamind: Approve or decline", "command": "mm-terminal.approve", "words": "mm approve approvals pending requests" },
     { "title": "Megamind: Set up approvals", "command": "mm-terminal.setup", "words": "mm approve setup fingerprint Touch ID" },
-    { "title": "Megamind: Channels", "command": "mm-terminal.channels", "words": "mm channels list allow deny disconnect chats labels" },
-    { "title": "Megamind: Connect WhatsApp", "command": "mm-terminal.whatsapp", "words": "mm channels connect whatsapp QR" },
-    { "title": "Megamind: Connect Gmail…", "command": "mm-terminal.gmail", "words": "mm channels connect gmail client" }
+    { "title": "Megamind: WhatsApp and Gmail", "command": "mm-terminal.channels", "words": "mm channels connect QR allow deny disconnect chats labels projects" }
   ]
 }

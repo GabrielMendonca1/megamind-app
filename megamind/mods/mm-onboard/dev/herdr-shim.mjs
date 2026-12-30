@@ -34,7 +34,6 @@ export const layoutOptions = () => host.layoutOptions ?? defaults;
 export const hc = async args => host.hc?.(args) ?? { code: 1 };
 export const settings = () => host.settings ?? {};
 export const nextCommand = () => new Promise(() => {});
-export const pickFiles = async () => host.pickFiles?.() ?? null;
 export const watchFolder = () => {};
 export const notify = (n) => { (host.notes ??= []).push(n); return "n" + host.notes.length; };
 export const agents = () => [];

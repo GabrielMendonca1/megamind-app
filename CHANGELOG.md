@@ -1,5 +1,16 @@
 # Megamind Desktop changelog
 
+## [0.8.1] - 2026-12-30
+
+### Changed
+- **WhatsApp and Gmail** is one entry in the palette. It opens a menu: connect, choose a chat, choose the project that may read it. No names to type.
+- **Approve or decline** opens the request that waits for you, and **Network** opens the network in its own tab.
+- These screens need mm 0.13.0, which updates itself.
+
+### Fixed
+- On Windows, Work stays open instead of closing right away (with mm 0.13.0).
+- What **Set up approvals** says at the end stays readable.
+
 ## [0.8.0] - 2026-12-30
 
 ### New

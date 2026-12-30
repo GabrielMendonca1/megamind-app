@@ -1,5 +1,5 @@
 import { View, div } from "gpui-kit";
-import { checking, exec, focused, hc, nextCommand, notify, panes, pickFiles, run, settings, spaces, terminals, window } from "herdr";
+import { checking, exec, focused, hc, nextCommand, notify, panes, run, settings, spaces, terminals, window } from "herdr";
 import { doors, launch } from "./launch.js";
 
 // A layout listener, including when the Megamind panel is folded away.
@@ -16,8 +16,7 @@ export default class Terminal extends View {
     });
   }
 
-  async open(command, cx) {
-    const key = command === "network" ? "work" : command;
+  async open(key, cx) {
     if (!Object.hasOwn(doors, key)) return;
     const space = spaces().find(s => s.active);
     if (!space || space.machine) return notify({ title: "Open a space on this computer to use mm." });
@@ -30,8 +29,6 @@ export default class Terminal extends View {
     const win = window()?.platform === "windows" && !settings().wsl;
     let address = live?.address;
     if (!address) {
-      const client = key === "gmail" && (await pickFiles({ prompt: "Choose the Gmail client JSON file" }))?.[0];
-      if (key === "gmail" && !client) return;
       // hc doesn't inherit custom mm profiles. Forward only this path, never the Agent session.
       const env = win
         ? await exec("powershell.exe", ["-NoProfile", "-Command", "[Console]::Write($env:MEGAMIND_HOME)"])
@@ -39,7 +36,7 @@ export default class Terminal extends View {
       if (env.code && (win || env.code !== 1)) throw Error("profile");
       if (!spaces().some(s => s.active && s.id === space.id)) return;
       const root = win ? env.stdout : env.stdout.replace(/\n$/, "");
-      const r = await hc(launch(space, key, { win, dark: settings().dark, root, client }));
+      const r = await hc(launch(space, key, { win, dark: settings().dark, root }));
       address = r.code === 0 && JSON.parse(r.stdout).address;
       if (!address) throw Error("terminal");
     }
