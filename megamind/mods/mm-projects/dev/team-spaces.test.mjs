@@ -449,3 +449,35 @@ test("a lost link is recovered from the hub: Open offers the same-named space in
   const theirs = await preview("two");
   assert.doesNotMatch(textOf(theirs.render(cx)), /Link to/);
 });
+
+test("shared rows draw their mark in every space_marks choice: a number when open here, else the initial", async () => {
+  await open("ana");
+  try {
+    for (const space_marks of ["number", "color", "letter"]) {
+      host.layoutOptions = { space_marks };
+      assert.ok(loose().length && rows().length, space_marks);
+    }
+    host.layoutOptions = { space_marks: "number" };
+    for (const row of [loose()[1], rows()[1]]) assert.match(textOf(row).trim(), /^L\b/);
+  } finally { delete host.layoutOptions; }
+});
+
+test("New space: Enter on a search with no match creates nothing, and a taken name gets a number", async () => {
+  mm.projects.team = [{ id: "site", folder: "/local/site" }];
+  await open("ana");
+  host.props = { overlay: "test" };
+  const view = new NewSpace();
+  cx.focus_handle = () => ({});
+  view.init({}, cx); await cx.settle();
+  const seen = [];
+  view.name.focus = () => seen.push("name");
+  view.query.set_value("nothing like this");
+  assert.equal(view.sections().length, 0);
+  view.query.submit({}, cx);
+  assert.deepEqual(seen, []);
+  view.query.set_value("");
+  const base = view.suggested();
+  assert.equal(base, "site");
+  host.spaces = [{ id: "s1", name: base, folder: "/x" }, { id: "s2", name: base + " 2", folder: "/y" }];
+  assert.equal(view.suggested(), base + " 3");
+});

@@ -100,7 +100,11 @@ export default class MegamindNewSpace extends View {
         if (key === "query") this.move(0);
         cx.notify();
       });
-      input.on("submit", (_e, cx) => key === "query" ? this.name.focus() : this.go(cx));
+      input.on("submit", (_e, cx) => {
+        if (key !== "query") this.go(cx);
+        // Nothing matches: Enter must not carry on with a project that is out of sight.
+        else if (this.sections().length) this.name.focus();
+      });
       input.on("focus", (_e, cx) => { this.focus = key; cx.notify(); });
     }
     this.handle = cx.focus_handle();
@@ -198,19 +202,28 @@ export default class MegamindNewSpace extends View {
     return await launch({ name, folder, argv: ["pi"] }, record, current) || remember();
   }
 
-  // What the name field offers: the branch when it is a new one, else the project.
+  // What the name field offers: the branch when it is a new one, else the project. A name
+  // already open gets a number.
   suggested() {
     const o = this.options[this.pick];
     if (!o?.p) return "";
     const branch = slug(this.branch.value().trim()) || "main";
-    return branch === "main" ? titleOf(o) : branch.split("/").pop();
+    const base = branch === "main" ? titleOf(o) : branch.split("/").pop();
+    const taken = new Set(spaces().map((s) => s.name));
+    let name = base;
+    for (let n = 2; taken.has(name); n++) name = `${base} ${n}`;
+    return name;
   }
 
   // The list as shown: [heading, rows] sections; a row is its index in `options`.
   sections() {
     const q = this.query.value().trim().toLowerCase();
     const all = this.options.map((o, i) => ({ o, i })).filter(({ o }) => o.p);
-    const hit = ({ o }) => q.split(/\s+/).every((w) => [titleOf(o), o.c.name, o.c.slug, short(o.p.folder)].some((v) => String(v ?? "").toLowerCase().includes(w)));
+    const words = q.split(/\s+/);
+    const hit = ({ o }) => {
+      o.text ??= [titleOf(o), o.c.name, o.c.slug, short(o.p.folder)].join("\n").toLowerCase();
+      return words.every((w) => o.text.includes(w));
+    };
     const recent = q ? [] : this.recent.map((k) => all.find(({ o }) => keyOf(o) === k)).filter(Boolean);
     const rest = all.filter((r) => !recent.includes(r) && hit(r));
     const out = recent.length ? [["Recent", recent]] : [];
@@ -241,14 +254,20 @@ export default class MegamindNewSpace extends View {
   }
 
   // Spaces already open on a project, so nobody makes the same one twice.
+  // One pass over the window per render: every row asks.
+  readOpen() {
+    const cat = this.cat, meta = shared("mm.spaces"), local = spaces();
+    this.open = new Map();
+    const add = (key, s) => this.open.set(key, [...this.open.get(key) ?? [], s]);
+    for (const s of local) {
+      if (s.machine) continue;
+      if (s.folder) add("folder:" + norm(s.folder), s);
+      const on = binding(s, cat, meta, local);
+      if (on && !on.noCheckout) add("project:" + on.company + "/" + on.project, s);
+    }
+  }
   openSpaces(o) {
-    const cat = shared("mm.catalog"), meta = shared("mm.spaces");
-    return spaces().filter((s) => {
-      if (s.machine) return false;
-      if (o.p.personal) return norm(s.folder) === norm(o.p.folder);
-      const on = projectOf(s, cat, meta);
-      return on?.company.slug === o.c.slug && on.project.id === o.p.id;
-    });
+    return this.open.get(o.p.personal ? "folder:" + norm(o.p.folder) : "project:" + keyOf(o)) ?? [];
   }
 
   field(t, label, body) {
@@ -265,7 +284,7 @@ export default class MegamindNewSpace extends View {
 
   orgIcon(t, c, title) {
     if (c?.slug === PERSONAL.slug) return svg(ICON("folder")).size(15).flex_none().text_color(t.muted);
-    const a = shared("mm.catalog")?.avatar?.[c.slug];
+    const a = this.cat?.avatar?.[c.slug];
     return a ? image(a).size(16).flex_none() : div().size(16).flex_none().flex().items_center().justify_center()
       .border(1).border_color(t.border).text_size(10).font_bold().text_color(t.muted).child([...(title || "?")][0].toUpperCase());
   }
@@ -341,12 +360,14 @@ export default class MegamindNewSpace extends View {
   }
 
   render(cx) {
-    if (!checking() && this.account !== shared("mm.catalog")?.account) return div().size_full();
+    this.cat = shared("mm.catalog"); // a copy each time it is read, so once per render
+    if (!checking() && this.account !== this.cat?.account) return div().size_full();
     const t = theme();
     if (this.team) return this.team.render(t, this);
+    this.readOpen();
     const o = this.options[this.pick], ink = t.foreground.slice(0, 7);
     const fill = { on: ink + "2e", hover: ink + "14" };
-    return h_flex().id("mm-new-space").track_focus(this.handle).size_full().bg(t.popover).text_color(t.foreground).text_size(12.5)
+    return h_flex().id("mm-new-space").track_focus(this.handle).size_full().rounded(8).overflow_hidden().bg(t.popover).text_color(t.foreground).text_size(12.5)
       .on_key_down((e, cx) => {
         if (e.key !== "up" && e.key !== "down") return;
         this.move(e.key === "down" ? 1 : -1);

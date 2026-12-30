@@ -1,4 +1,5 @@
 // The herdr host module, driven by tests through `host`. Every program run goes through host.exec.
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 export const host = {
   platform: "macos", active: true, home: "/nonexistent-home", appHome: "/nonexistent-app", shared: {}, overlays: [], closed: [], runs: [],
@@ -27,7 +28,9 @@ export const run = (name, args) => { host.runs.push([name, args]); return null; 
 export const layout = () => host.layout ?? ({ id: "root", children: [{ id: "megamind", size: { weight: 1 } }] });
 export const spaces = () => host.spaces ?? [];
 export const machines = () => [];
-export const layoutOptions = () => ({});
+// The Megamind layout's own defaults, so its marks and measures are what gets tested.
+const defaults = Object.fromEntries(Object.entries(JSON.parse(readFileSync(new URL("../../../../defaults/layouts/megamind.json", import.meta.url), "utf8")).options).map(([k, o]) => [k, o.default]));
+export const layoutOptions = () => host.layoutOptions ?? defaults;
 export const hc = async args => host.hc?.(args) ?? { code: 1 };
 export const settings = () => host.settings ?? {};
 export const nextCommand = () => new Promise(() => {});
