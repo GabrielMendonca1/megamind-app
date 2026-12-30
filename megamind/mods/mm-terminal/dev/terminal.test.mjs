@@ -36,12 +36,12 @@ test("all palette commands, layouts and collision-free Work shortcuts", () => {
 });
 
 test("adoption is asynchronous; refocus by terminal label, not tab name, without sending keys", async () => {
-  const launches = [], timers = [];
+  const launches = [], kept = [], timers = [];
   const cx = { spawn() {}, timer: { after: (_, fn) => timers.push(fn) } };
   const mod = new Terminal();
   mod.init({}, cx);
   host.spaces = [space];
-  host.hc = args => { launches.push(args); return { code: 0, stdout: '{"address":"t3"}' }; };
+  host.hc = args => { (args[0] === "keep" ? kept : launches).push(args); return { code: 0, stdout: '{"address":"t3"}' }; };
   host.terminals = [{ address: "t1", labels: { "herdr.space": "other", "mm.terminal": "work" } }];
   host.panes = [{ terminal: "t1", pane: "a", name: "Work" }];
   await mod.open("work", cx);
@@ -54,6 +54,7 @@ test("adoption is asynchronous; refocus by terminal label, not tab name, without
   host.terminals.push({ address: "t3", labels: { "herdr.space": "s1", "mm.terminal": "work" } });
   host.panes.push({ terminal: "t3", pane: "b", tab: "tab" });
   timers.shift()(cx);
+  assert.deepEqual(kept, [["keep", "t3", "--off"]]);
   assert.deepEqual(host.runs.at(-1), ["pane.focus", { pane: "b" }]);
   host.runs = [];
   await mod.open("network", cx);

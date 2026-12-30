@@ -51,6 +51,8 @@ export default class Terminal extends View {
       if (!pane && delay <= 3200) return cx.timer.after(delay, cx => attach(cx, delay * 2));
       this.pending.delete(id);
       if (!pane) return notify({ title: "The mm terminal did not open — try again.", level: "error" });
+      // After a restart core would bring it back as an empty shell with our label.
+      hc(["keep", address, "--off"]).catch(() => {});
       run("tab.rename", { id: pane.tab, name: doors[key][0] });
       run("pane.rename", { pane: pane.pane, name: "mm " + doors[key].slice(1).join(" ") });
       if (focused()?.pane === from && spaces().some(s => s.active && s.id === space.id)) {
